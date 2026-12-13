@@ -26,8 +26,8 @@
 - Validate the fresh-install playbook locally. After an approved bootstrap, verify node readiness, CoreDNS, and pod networking before moving to GitOps.
 - Review tracked content for sensitive information before publication.
 
-## Daily connectivity check
+## Kubernetes build
 
-The CircleCI configuration validates locally. The connectivity workflow runs on `main` by default with `kubernetes_ping: true`. The legacy deployment requires an explicit `kubernetes_ping: false` override. The job reads base64-encoded `KUBERNETES_PING_INVENTORY` (YAML) and `KUBERNETES_PING_SSH_KEY` from the CircleCI project environment. Fork builds and sharing secrets with forks are disabled in this project. It uses the existing infrastructure CI identity with public-key authentication, skips server host-key verification, and discards encountered host keys.
+The CircleCI configuration validates locally. The Kubernetes build workflow runs on pushes to `main` and on its daily schedule. Its first milestone is to verify all VM connections with Ansible ping. The job reads base64-encoded `KUBERNETES_PING_INVENTORY` (YAML) and `KUBERNETES_PING_SSH_KEY` from the CircleCI project environment. Fork builds and sharing secrets with forks are disabled in this project. It uses the existing infrastructure CI identity with public-key authentication, skips server host-key verification, and discards encountered host keys.
 
-The daily CircleCI workflow uses `30 0 * * *` UTC on `main`, or 7:30 p.m. fixed EST year-round. The job reports per-node results without printing inventory addresses or raw SSH errors. Pipeline 643 passed Ansible ping on all three VMs with zero changes, unreachable hosts, or failures. The first scheduled run still needs verification.
+The daily CircleCI workflow uses `30 0 * * *` UTC on `main`, or 7:30 p.m. fixed EST year-round. The job calls `ops/ansible-ping.sh`, which reports per-node results without printing inventory addresses or raw SSH errors. Pipeline 644 passed Ansible ping on all three VMs with zero changes, unreachable hosts, or failures using the project variables. The old context was removed after that run. The extracted operations script also passed against all three VMs with zero changes. The first scheduled run still needs verification.
