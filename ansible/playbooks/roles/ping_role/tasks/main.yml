@@ -1,14 +1,4 @@
-# Test connectivity
-- name: Wait for ssh
-  wait_for_connection:
-    delay: 1
-    timeout: 3
-
-- name: Verify VM access with the shared ping role
-  ansible.builtin.import_role:
-    name: ping
+---
+- name: Verify SSH and Python on the Kubernetes node
+  ansible.builtin.ping:
   become: false
-
-- name: shutdown
-  community.general.shutdown:
-  when: SHUTDOWN == "yes"

@@ -7,8 +7,7 @@
     - "../../local_files/ansible_local_vars.yml"
     - "kubernetes_version_vars.yml"
   roles:
-    - role: ping
-      become: false
+    - ping_role
     - pub-key
     - update-linux
     - install-containerd

@@ -15,6 +15,8 @@ trap cleanup EXIT
 
 printf '%s' "$KUBERNETES_PING_INVENTORY" | base64 -d > "$ping_dir/inventory.yml"
 printf '%s' "$KUBERNETES_PING_SSH_KEY" | base64 -d > "$ping_dir/identity"
+UNEAT_VAGRANT_PUBLIC_KEY="$(ssh-keygen -y -P '' -f "$ping_dir/identity")"
+export UNEAT_VAGRANT_PUBLIC_KEY
 
 ssh_args=(
   -o BatchMode=yes
@@ -27,16 +29,24 @@ ssh_args=(
   -o GlobalKnownHostsFile=/dev/null
 )
 
+playbook="${1:-ansible/playbooks/ping.yml}"
+printf 'Ansible playbook: %s\n' "${playbook##*/}"
 ping_status=0
 .venv/bin/ansible-playbook -i "$ping_dir/inventory.yml" \
   --private-key "$ping_dir/identity" --ssh-common-args "${ssh_args[*]}" \
-  ansible/playbooks/ping.yml > "$ping_dir/ansible.log" 2>&1 || ping_status=$?
+  "$playbook" > "$ping_dir/ansible.log" 2>&1 || ping_status=$?
 
 # Publish only the anonymous recap. Raw SSH errors can contain private addresses.
-awk '
+awk -v color="${ANSIBLE_FORCE_COLOR:-0}" '
+  { gsub(/\033\[[0-9;]*m/, "") }
   /^[[:alnum:]_.-]+[[:space:]]+: ok=[0-9]+/ {
     sub(/^[^:]+: /, "")
-    printf "VM %d: %s\n", ++count, $0
+    if (color == "1") {
+      code = / (unreachable|failed)=[1-9]/ ? 31 : 32
+      printf "\033[%smVM %d: %s\033[0m\n", code, ++count, $0
+    } else {
+      printf "VM %d: %s\n", ++count, $0
+    }
   }
   END { if (!count) { print "No VM results were reported."; exit 1 } }
 ' "$ping_dir/ansible.log"

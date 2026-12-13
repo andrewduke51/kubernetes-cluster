@@ -3,4 +3,4 @@
   hosts: kubernetescluster
   gather_facts: false
   roles:
-    - ping
+    - ping_role

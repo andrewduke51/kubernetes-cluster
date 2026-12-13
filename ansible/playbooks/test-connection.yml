@@ -1,38 +1,58 @@
-# ansible-playbook -i local_files/inventory ansible/playbooks/test-connection.yml
-# Run separately for individual servers as follows
 ---
-- name: configs
-  become: true
-  gather_facts: yes
+- name: Verify and configure access on every Kubernetes VM
   hosts: kubernetescluster
-  ignore_unreachable: yes
+  gather_facts: false
   vars:
-    ENV: "esxi"
-  vars_prompt:
-    - name: SHUTDOWN
-      prompt: Shutdown yes/no
-      private: no
+    vagrant_ci_key: "{{ lookup('ansible.builtin.env', 'UNEAT_VAGRANT_PUBLIC_KEY') }}"
+    vagrant_keys: "{{ ([vagrant_ci_key] if vagrant_ci_key else []) + (vagrant_authorized_keys | default([])) }}"
   roles:
     - ping_role
+  tasks:
+    - name: Verify sudo runs commands as root
+      become: true
+      become_method: sudo
+      become_flags: -n
+      ansible.builtin.command: id -u
+      register: sudo_identity
+      changed_when: false
+      check_mode: false
+      failed_when: sudo_identity.rc != 0 or (sudo_identity.stdout | trim) != '0'
 
-  post_tasks:
-    - name: create vagrant user
-      ansible.builtin.user:
-        name: vagrant
-        groups: sudo
-        shell: /bin/bash
-        append: yes
+    - name: Require a public key for vagrant
+      ansible.builtin.assert:
+        that: vagrant_keys | length > 0
+        fail_msg: Supply vagrant_authorized_keys in the private inventory or run with the CI identity.
 
-    - name: Validate the sudoers file before saving
-      ansible.builtin.lineinfile:
-        path: /etc/sudoers
-        state: present
-        regexp: '^%sudo ALL='
-        line: '%sudo ALL=(ALL) NOPASSWD: ALL'
-        validate: /usr/sbin/visudo -cf %s
+    - name: Configure the vagrant account
+      become: true
+      block:
+        - name: Ensure vagrant has its login shell and sudo group
+          ansible.builtin.user:
+            name: vagrant
+            state: present
+            groups: sudo
+            append: true
+            shell: /bin/bash
 
-    - name: Set authorized key token from file
-      ansible.posix.authorized_key:
-        user: vagrant
-        state: present
-        key: "{{ lookup('file', 'roles/pub-key/files/vagrant.pub') }}"
+        - name: Grant passwordless sudo to vagrant
+          ansible.builtin.copy:
+            dest: /etc/sudoers.d/90-uneat-vagrant
+            content: "vagrant ALL=(ALL:ALL) NOPASSWD: ALL\n"
+            owner: root
+            group: root
+            mode: '0440'
+            validate: /usr/sbin/visudo -cf %s
+
+        - name: Install public keys for vagrant
+          ansible.posix.authorized_key:
+            user: vagrant
+            state: present
+            key: "{{ item }}"
+            exclusive: false
+          loop: "{{ vagrant_keys }}"
+          no_log: true
+
+    - name: Shut down nodes on explicit request
+      become: true
+      community.general.shutdown:
+      tags: [never, shutdown]

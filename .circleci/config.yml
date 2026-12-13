@@ -8,7 +8,7 @@ jobs:
       ANSIBLE_SSH_ARGS: "-o ControlMaster=no -o ControlPath=none"
       ANSIBLE_HOST_PATTERN_MISMATCH: error
       ANSIBLE_INVENTORY_ANY_UNPARSED_IS_FAILED: "True"
-      ANSIBLE_NOCOLOR: "1"
+      ANSIBLE_FORCE_COLOR: "1"
     steps:
       - checkout
       - run:
@@ -18,9 +18,12 @@ jobs:
             python3 -m venv .venv
             .venv/bin/python -m pip install --only-binary=:all: uv==0.13.15
             .venv/bin/uv pip install --python .venv/bin/python --only-binary :all: ansible-core==2.22.1
+            .venv/bin/ansible-galaxy collection install 'ansible.posix:==2.2.2' 'community.general:==14.1.0'
       - run:
           name: Verify node connectivity with Ansible
-          command: bash ops/ansible-ping.sh
+          command: |
+            bash ops/ansible-ping.sh ansible/playbooks/ping.yml
+            bash ops/ansible-ping.sh ansible/playbooks/test-connection.yml
 
 workflows:
   kubernetes-build:

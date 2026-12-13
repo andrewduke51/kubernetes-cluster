@@ -8,8 +8,7 @@
   vars:
     ENV: "esxi"
   roles:
-    - role: ping
-      become: false
+    - ping_role
     - nginx
 
 

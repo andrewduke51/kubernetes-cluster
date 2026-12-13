@@ -1,3 +1,0 @@
----
-- name: Verify SSH and Python on the Kubernetes node
-  ansible.builtin.ping:
