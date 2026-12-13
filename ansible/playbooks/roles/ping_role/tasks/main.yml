@@ -4,8 +4,10 @@
     delay: 1
     timeout: 3
 
-- name: Test from Ansible Playbook
-  ping:
+- name: Verify VM access with the shared ping role
+  ansible.builtin.import_role:
+    name: ping
+  become: false
 
 - name: shutdown
   community.general.shutdown:

@@ -1,8 +1,12 @@
 version: 2.1
+parameters:
+  kubernetes_ping:
+    type: boolean
+    default: true
 jobs:
   deployment:
     machine: true
-    resource_class: dukesofhazards/runner
+    resource_class: &runner_resource_class dukesofhazards/runner
     environment:
       - ANSIBLE_HOST_KEY_CHECKING: False
     working_directory: ~
@@ -45,10 +49,73 @@ jobs:
             . /etc/profile.d/pyenv-path.sh
             ansible-playbook -i local_files/inventory ansible/playbooks/nginx.yml
 
+  kubernetes-ping:
+    machine: true
+    resource_class: *runner_resource_class
+    environment:
+      ANSIBLE_HOST_KEY_CHECKING: "False"
+      ANSIBLE_SSH_ARGS: "-o ControlMaster=no -o ControlPath=none"
+      ANSIBLE_HOST_PATTERN_MISMATCH: error
+      ANSIBLE_INVENTORY_ANY_UNPARSED_IS_FAILED: "True"
+      ANSIBLE_NOCOLOR: "1"
+    steps:
+      - checkout
+      - run:
+          name: Prepare Ansible
+          command: |
+            set -euo pipefail
+            python3 -m venv .venv
+            .venv/bin/python -m pip install --only-binary=:all: uv==0.13.15
+            .venv/bin/uv pip install --python .venv/bin/python --only-binary :all: ansible-core==2.22.1
+      - run:
+          name: Ping Kubernetes nodes
+          command: |
+            set -euo pipefail
+            : "${KUBERNETES_PING_INVENTORY:?Set the private inventory in CircleCI}"
+            : "${KUBERNETES_PING_SSH_KEY:?Set the dedicated SSH private key in CircleCI}"
+            umask 077
+            ping_dir="$(mktemp -d)"
+            trap 'rm -f -- "$ping_dir/inventory.yml" "$ping_dir/identity" "$ping_dir/ansible.log"; rmdir -- "$ping_dir"' EXIT
+            printf '%s' "$KUBERNETES_PING_INVENTORY" | base64 -d > "$ping_dir/inventory.yml"
+            printf '%s' "$KUBERNETES_PING_SSH_KEY" | base64 -d > "$ping_dir/identity"
+            ssh_args="-o BatchMode=yes -o PreferredAuthentications=publickey -o IdentitiesOnly=yes -o ForwardAgent=no -o StrictHostKeyChecking=no -o UpdateHostKeys=no -o UserKnownHostsFile=/dev/null -o GlobalKnownHostsFile=/dev/null"
+            ping_status=0
+            .venv/bin/ansible-playbook -i "$ping_dir/inventory.yml" \
+              --private-key "$ping_dir/identity" --ssh-common-args "$ssh_args" \
+              ansible/playbooks/ping.yml > "$ping_dir/ansible.log" 2>&1 || ping_status=$?
+            awk '
+              /^[[:alnum:]_.-]+[[:space:]]+: ok=[0-9]+/ {
+                sub(/^[^:]+: /, "")
+                printf "VM %d: %s\n", ++count, $0
+              }
+              END { if (!count) { print "No VM results were reported."; exit 1 } }
+            ' "$ping_dir/ansible.log"
+            exit "$ping_status"
+
 workflows:
   version: 2.1
   init_and_deploy:
+    when:
+      not: << pipeline.parameters.kubernetes_ping >>
     jobs:
       - deployment:
           context:
             - deployment-an
+  kubernetes-connectivity:
+    when: << pipeline.parameters.kubernetes_ping >>
+    jobs:
+      - kubernetes-ping:
+          context: kubernetes-ping
+          filters:
+            branches:
+              only: main
+  kubernetes-connectivity-daily:
+    triggers:
+      - schedule:
+          cron: "30 0 * * *"
+          filters:
+            branches:
+              only: main
+    jobs:
+      - kubernetes-ping:
+          context: kubernetes-ping

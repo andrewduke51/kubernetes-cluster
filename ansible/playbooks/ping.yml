@@ -1,5 +1,6 @@
 ---
-- hosts: kubernetescluster
-  tasks:
-  - name: Ansible Playbook ping
-    ansible.builtin.ping:
+- name: Verify Kubernetes node access
+  hosts: kubernetescluster
+  gather_facts: false
+  roles:
+    - ping
