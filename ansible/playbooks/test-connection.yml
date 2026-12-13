@@ -4,7 +4,12 @@
   gather_facts: false
   vars:
     vagrant_ci_key: "{{ lookup('ansible.builtin.env', 'UNEAT_VAGRANT_PUBLIC_KEY') }}"
-    vagrant_keys: "{{ ([vagrant_ci_key] if vagrant_ci_key else []) + (vagrant_authorized_keys | default([])) }}"
+    vagrant_keys: >-
+      {{
+        ([vagrant_ci_key] if vagrant_ci_key else [])
+        + [lookup('ansible.builtin.file', 'roles/pub-key/files/vagrant.pub')]
+        + (vagrant_authorized_keys | default([]))
+      }}
   roles:
     - ping_role
   tasks:
@@ -21,7 +26,7 @@
     - name: Require a public key for vagrant
       ansible.builtin.assert:
         that: vagrant_keys | length > 0
-        fail_msg: Supply vagrant_authorized_keys in the private inventory or run with the CI identity.
+        fail_msg: Supply at least one valid vagrant public key.
 
     - name: Configure the vagrant account
       become: true
