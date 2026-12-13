@@ -105,7 +105,6 @@ workflows:
     when: << pipeline.parameters.kubernetes_ping >>
     jobs:
       - kubernetes-ping:
-          context: kubernetes-ping
           filters:
             branches:
               only: main
@@ -117,5 +116,4 @@ workflows:
             branches:
               only: main
     jobs:
-      - kubernetes-ping:
-          context: kubernetes-ping
+      - kubernetes-ping
