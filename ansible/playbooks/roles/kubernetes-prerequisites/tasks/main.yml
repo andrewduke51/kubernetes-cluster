@@ -1,0 +1,23 @@
+---
+- name: Collect platform and memory facts
+  ansible.builtin.setup:
+    gather_subset: [min, hardware]
+
+- name: Check Ubuntu and swap status
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.distribution == 'Ubuntu'
+      - ansible_facts.distribution_version == '24.04'
+      - ansible_facts.swaptotal_mb == 0
+    fail_msg: Fresh cluster preparation expects Ubuntu 24.04 with swap disabled.
+
+- name: Check for a pending OS reboot
+  ansible.builtin.stat:
+    path: /run/reboot-required
+    get_checksum: false
+  register: kubernetes_reboot
+
+- name: Report a pending reboot
+  ansible.builtin.debug:
+    msg: Schedule the pending OS reboot before Kubernetes bootstrap.
+  when: kubernetes_reboot.stat.exists

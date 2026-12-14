@@ -1,0 +1,27 @@
+---
+- name: Install the runtime and pinned kubeadm packages
+  become: true
+  vars:
+    kubernetes_version_minor: "{{ kubernetes_version.split('.')[:2] | join('.') }}"
+    kubernetes_version_package: "{{ kubernetes_version }}-1.1"
+  block:
+    - name: Check for an existing kubeadm node configuration
+      ansible.builtin.stat:
+        path: /etc/kubernetes/kubelet.conf
+        get_checksum: false
+      register: kubernetes_kubelet_config
+
+    - name: Restrict fresh preparation to uninitialized nodes
+      ansible.builtin.assert:
+        that: not kubernetes_kubelet_config.stat.exists
+        fail_msg: This node already has a kubeadm kubelet configuration. Use the maintenance workflow.
+
+    - name: Prepare containerd for Kubernetes
+      ansible.builtin.import_role:
+        name: install-containerd
+        tasks_from: prepare
+
+    - name: Install kubeadm, kubelet, and kubectl
+      ansible.builtin.import_role:
+        name: bootstrap-kubernetes
+        tasks_from: install-kubelet

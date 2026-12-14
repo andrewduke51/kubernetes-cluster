@@ -1,6 +1,0 @@
----
-- name: Verify Kubernetes node access
-  hosts: kubernetescluster
-  gather_facts: false
-  roles:
-    - ping_role

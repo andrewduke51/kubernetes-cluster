@@ -1,38 +1,18 @@
-# ansible-playbook -i local_files/inventory ansible/playbooks/site.yml
+# ansible-playbook -i local_files/kubernetes-ping.yml ansible/playbooks/site.yml --tags prepare --check
+# ansible-playbook -i local_files/kubernetes-ping.yml ansible/playbooks/site.yml --tags prepare
+# Add --tags prepare to install the runtime and pinned packages after review.
 ---
-- hosts: kubernetescluster
-  become: true
+- name: Prepare Kubernetes nodes
+  hosts: kubernetescluster
+  gather_facts: false
   any_errors_fatal: true
-  vars_files:
-    - "../../local_files/ansible_local_vars.yml"
-    - "kubernetes_version_vars.yml"
+  vars:
+    kubernetes_version: "1.36.3"
   roles:
-    - ping_role
-    - pub-key
-    - update-linux
-    - install-containerd
-    - bootstrap-kubernetes
-    - kubernetes-upgrade-diagnostics
-    - kubernetes-etcd-endpoint-repair
-    - kubernetes-upgrade
-
-  post_tasks:
-    - name: Get kube config file
-      ansible.builtin.fetch:
-        src: /etc/kubernetes/admin.conf
-        dest: ~/.kube/config
-        flat: yes
-      when: inventory_hostname in groups['master']
-
-- hosts: 127.0.0.1
-  connection: local
-  tasks:
-    - name: Run kubectl get nodes
-      become: false
-      environment:
-        KUBECONFIG: "{{ lookup('env','HOME') }}/.kube/config"
-      command: kubectl get nodes
-      register: command_output
-
-    - debug:
-        var: command_output.stdout_lines
+    - role: ping_role
+      tags: [ping, prerequisites, prepare]
+    - role: kubernetes-prerequisites
+      tags: [prerequisites, prepare]
+    - role: kubernetes-prepare
+      when: "'kubernetescluster' in group_names"
+      tags: [never, prepare]

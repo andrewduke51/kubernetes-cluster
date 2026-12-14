@@ -1,0 +1,74 @@
+---
+- name: Install Ubuntu containerd and runc
+  ansible.builtin.apt:
+    name: [containerd, runc]
+    state: present
+    update_cache: "{{ not ansible_check_mode }}"
+    cache_valid_time: "{{ 0 if ansible_check_mode else 3600 }}"
+    auto_install_module_deps: false
+    policy_rc_d: 101
+
+- name: Configure the installed container runtime
+  when: not ansible_check_mode
+  block:
+    - name: Check the installed containerd major version
+      ansible.builtin.command: containerd --version
+      register: containerd_installed_version
+      changed_when: false
+      failed_when: containerd_installed_version.stdout is not search('(?<![0-9])v?2[.][0-9]+[.][0-9]+')
+
+    - name: Persist the Kubernetes kernel modules
+      ansible.builtin.copy:
+        src: containerd.conf
+        dest: /etc/modules-load.d/containerd.conf
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Load the Kubernetes kernel modules
+      community.general.modprobe:
+        name: "{{ item }}"
+        state: present
+      loop: [overlay, br_netfilter]
+
+    - name: Enable forwarding and bridge traffic filtering
+      ansible.posix.sysctl:
+        name: "{{ item }}"
+        value: '1'
+        sysctl_file: /etc/sysctl.d/99-kubernetes-cri.conf
+        sysctl_set: true
+        reload: false
+      loop:
+        - net.ipv4.ip_forward
+        - net.bridge.bridge-nf-call-iptables
+        - net.bridge.bridge-nf-call-ip6tables
+
+    - name: Create the containerd config directory
+      ansible.builtin.file:
+        path: /etc/containerd
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Configure containerd to use systemd cgroups
+      ansible.builtin.copy:
+        dest: /etc/containerd/config.toml
+        owner: root
+        group: root
+        mode: '0644'
+        validate: /usr/bin/containerd --config %s config dump
+        content: |
+          version = 3
+
+          [plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.runc]
+            runtime_type = 'io.containerd.runc.v2'
+            [plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.runc.options]
+              SystemdCgroup = true
+      register: containerd_kubernetes_config
+
+    - name: Enable containerd and load its configuration
+      ansible.builtin.systemd_service:
+        name: containerd
+        enabled: true
+        state: "{{ 'restarted' if containerd_kubernetes_config.changed else 'started' }}"

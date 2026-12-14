@@ -29,10 +29,10 @@ ssh_args=(
   -o GlobalKnownHostsFile=/dev/null
 )
 
-playbook="${1:-ansible/playbooks/ping.yml}"
+playbook="${1:-ansible/playbooks/test-connection.yml}"
 printf 'Ansible playbook: %s\n' "${playbook##*/}"
 ping_status=0
-.venv/bin/ansible-playbook -i "$ping_dir/inventory.yml" \
+ansible-playbook -i "$ping_dir/inventory.yml" \
   --private-key "$ping_dir/identity" --ssh-common-args "${ssh_args[*]}" \
   "$playbook" > "$ping_dir/ansible.log" 2>&1 || ping_status=$?
 

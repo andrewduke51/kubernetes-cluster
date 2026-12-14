@@ -1,47 +1,47 @@
-- name: Ensure apt keyrings dir exists
-  become: yes
+---
+- name: Ensure the APT keyring directory exists
   ansible.builtin.file:
     path: /etc/apt/keyrings
     state: directory
-    mode: "0755"
+    owner: root
+    group: root
+    mode: '0755'
 
-- name: Install prerequisites
-  become: yes
-  ansible.builtin.apt:
-    name:
-      - ca-certificates
-      - curl
-      - gnupg
-    state: present
-    update_cache: true
+- name: Configure the package source and install pinned packages
+  when: not ansible_check_mode
+  block:
+    - name: Download the Kubernetes repository signing key
+      ansible.builtin.get_url:
+        url: "https://pkgs.k8s.io/core:/stable:/v{{ kubernetes_version_minor }}/deb/Release.key"
+        dest: "{{ k8s_keyring_path }}"
+        owner: root
+        group: root
+        mode: '0644'
 
-- name: Add Kubernetes repo key (pkgs.k8s.io)
-  become: yes
-  ansible.builtin.shell: |
-    set -euo pipefail
-    curl -fsSL "https://pkgs.k8s.io/core:/stable:/v{{ kubernetes_version_minor }}/deb/Release.key" \
-      | gpg --dearmor -o "{{ k8s_keyring_path }}"
-  args:
-    creates: "{{ k8s_keyring_path }}"
+    - name: Configure the Kubernetes minor-version APT source
+      ansible.builtin.copy:
+        dest: "/etc/apt/sources.list.d/{{ k8s_repo_file }}.list"
+        owner: root
+        group: root
+        mode: '0644'
+        content: |
+          deb [signed-by={{ k8s_keyring_path }}] https://pkgs.k8s.io/core:/stable:/v{{ kubernetes_version_minor }}/deb/ /
+      register: kubernetes_apt_source
 
-- name: Add Kubernetes apt repo (pkgs.k8s.io)
-  become: yes
-  ansible.builtin.apt_repository:
-    repo: "deb [signed-by={{ k8s_keyring_path }}] https://pkgs.k8s.io/core:/stable:/v{{ kubernetes_version_minor }}/deb/ /"
-    state: present
-    filename: "{{ k8s_repo_file }}"
+    - name: Install the selected Kubernetes package versions
+      ansible.builtin.apt:
+        name:
+          - "kubeadm={{ kubernetes_version_package }}"
+          - "kubelet={{ kubernetes_version_package }}"
+          - "kubectl={{ kubernetes_version_package }}"
+        state: present
+        update_cache: true
+        cache_valid_time: "{{ 0 if kubernetes_apt_source.changed else 3600 }}"
+        auto_install_module_deps: false
+        policy_rc_d: 101
 
-- name: Ensure Kubernetes binaries are installed (do not change versions)
-  become: yes
-  ansible.builtin.apt:
-    name:
-      - kubelet
-      - kubeadm
-      - kubectl
-    state: present
-    update_cache: true
-
-- name: Hold kube packages (keep current versions)
-  become: yes
-  ansible.builtin.command: apt-mark hold kubelet kubeadm kubectl
-  changed_when: false
+    - name: Hold Kubernetes packages for explicit upgrades
+      ansible.builtin.dpkg_selections:
+        name: "{{ item }}"
+        selection: hold
+      loop: [kubeadm, kubelet, kubectl]
