@@ -1,3 +1,9 @@
-## NGINX ##
-- name: Include nginx-config.yml
-  include_tasks: nginx-config.yml
+---
+- name: Install Nginx and ensure vagrant access
+  ansible.builtin.include_tasks: nginx-updates.yml
+
+- name: Configure Nginx TLS
+  ansible.builtin.include_tasks: nginx-ssl.yml
+
+- name: Configure the reverse proxy
+  ansible.builtin.include_tasks: nginx-config.yml

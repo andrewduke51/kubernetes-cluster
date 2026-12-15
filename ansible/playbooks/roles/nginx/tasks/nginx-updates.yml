@@ -1,0 +1,15 @@
+---
+- name: Ensure the vagrant public key is authorized
+  ansible.posix.authorized_key:
+    user: vagrant
+    state: present
+    key: "{{ lookup('ansible.builtin.file', role_path ~ '/../pub-key/files/vagrant.pub') }}"
+  diff: false
+
+- name: Install Nginx and OpenSSL
+  ansible.builtin.apt:
+    name: [nginx, openssl]
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+    policy_rc_d: 101

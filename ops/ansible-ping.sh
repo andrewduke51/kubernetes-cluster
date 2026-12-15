@@ -1,45 +1,57 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-: "${KUBERNETES_PING_INVENTORY:?Set the private inventory in CircleCI}"
-: "${KUBERNETES_PING_SSH_KEY:?Set the dedicated SSH private key in CircleCI}"
+inventory_var="${ANSIBLE_INVENTORY_VAR:-KUBERNETES_PING_INVENTORY}"
+inventory="${!inventory_var:?Set the private Ansible inventory in CircleCI}"
 
 umask 077
 ping_dir="$(mktemp -d)"
 
 cleanup() {
-  rm -f -- "$ping_dir/inventory.yml" "$ping_dir/identity" "$ping_dir/ansible.log"
+  rm -f -- "$ping_dir/inventory.yml" "$ping_dir/identity" "$ping_dir/known_hosts" "$ping_dir/ansible.log"
   rmdir -- "$ping_dir"
 }
 trap cleanup EXIT
 
-printf '%s' "$KUBERNETES_PING_INVENTORY" | base64 -d > "$ping_dir/inventory.yml"
-printf '%s' "$KUBERNETES_PING_SSH_KEY" | base64 -d > "$ping_dir/identity"
-UNEAT_VAGRANT_PUBLIC_KEY="$(ssh-keygen -y -P '' -f "$ping_dir/identity")"
-export UNEAT_VAGRANT_PUBLIC_KEY
+printf '%s' "$inventory" | base64 -d > "$ping_dir/inventory.yml"
 
 ssh_args=(
   -o BatchMode=yes
   -o PreferredAuthentications=publickey
   -o IdentitiesOnly=yes
   -o ForwardAgent=no
-  -o StrictHostKeyChecking=no
   -o UpdateHostKeys=no
-  -o UserKnownHostsFile=/dev/null
   -o GlobalKnownHostsFile=/dev/null
 )
+
+if [[ -n "${UNEAT_SSH_PUBLIC_KEY:-}" ]]; then
+  : "${NGINX_KNOWN_HOSTS:?Set the trusted Nginx SSH host key in CircleCI}"
+  printf '%s' "$NGINX_KNOWN_HOSTS" | base64 -d > "$ping_dir/known_hosts"
+  identity="$UNEAT_SSH_PUBLIC_KEY"
+  UNEAT_VAGRANT_PUBLIC_KEY="$(cat "$identity")"
+  ssh_args+=(-F /dev/null -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$ping_dir/known_hosts")
+else
+  : "${KUBERNETES_PING_SSH_KEY:?Set the dedicated SSH private key in CircleCI}"
+  identity="$ping_dir/identity"
+  printf '%s' "$KUBERNETES_PING_SSH_KEY" | base64 -d > "$identity"
+  UNEAT_VAGRANT_PUBLIC_KEY="$(ssh-keygen -y -P '' -f "$identity")"
+  ssh_args+=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null)
+fi
+export UNEAT_VAGRANT_PUBLIC_KEY
 
 playbook="${1:-ansible/playbooks/test-connection.yml}"
 if (( $# > 0 )); then shift; fi
 printf 'Ansible playbook: %s\n' "${playbook##*/}"
 ping_status=0
 ansible-playbook -i "$ping_dir/inventory.yml" \
-  --private-key "$ping_dir/identity" --ssh-common-args "${ssh_args[*]}" \
+  --private-key "$identity" --ssh-common-args "${ssh_args[*]}" \
   "$playbook" "$@" > "$ping_dir/ansible.log" 2>&1 || ping_status=$?
 
 # Publish only the anonymous recap. Raw SSH errors can contain private addresses.
 awk -v color="${ANSIBLE_FORCE_COLOR:-0}" '
   { gsub(/\033\[[0-9;]*m/, "") }
+  /^TASK \[/ { sub(/ \*+$/, ""); task=$0 }
+  /^fatal:/ { if (task) print task }
   /^[[:alnum:]_.-]+[[:space:]]+: ok=[0-9]+/ {
     sub(/^[^:]+: /, "")
     if (color == "1") {

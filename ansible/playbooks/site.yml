@@ -2,8 +2,8 @@
 # ansible-playbook -i local_files/kubernetes-ping.yml ansible/playbooks/site.yml --tags prepare
 # Add --tags prepare to install the runtime and pinned packages after review.
 ---
-- name: Prepare Kubernetes nodes
-  hosts: kubernetescluster
+- name: Configure infrastructure hosts
+  hosts: all
   gather_facts: false
   any_errors_fatal: true
   vars:
@@ -13,6 +13,7 @@
     - role: ping_role
       tags: [ping, prerequisites, prepare, bootstrap, cni, join]
     - role: kubernetes-prerequisites
+      when: "'kubernetescluster' in group_names"
       tags: [prerequisites, prepare, bootstrap, cni, join]
     - role: kubernetes-prepare
       when: "'kubernetescluster' in group_names"
@@ -29,3 +30,6 @@
       become: true
       when: "'workers' in group_names"
       tags: [never, join]
+    - role: nginx
+      become: true
+      when: "'nginx' in group_names"

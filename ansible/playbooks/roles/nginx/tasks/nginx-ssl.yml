@@ -1,0 +1,31 @@
+---
+- name: Create the Nginx TLS directory
+  ansible.builtin.file:
+    path: /etc/nginx/tls
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Generate a five-year self-signed certificate
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - req
+      - -x509
+      - -newkey
+      - rsa:3072
+      - -noenc
+      - -sha256
+      - -days
+      - "1826"
+      - -subj
+      - "/CN={{ nginx_server_name }}"
+      - -addext
+      - "subjectAltName=DNS:{{ nginx_server_name }},IP:{{ nginx_server_ip }}"
+      - -keyout
+      - /etc/nginx/tls/nginx.key
+      - -out
+      - /etc/nginx/tls/nginx.crt
+    creates: /etc/nginx/tls/nginx.crt
+  notify: Reload Nginx

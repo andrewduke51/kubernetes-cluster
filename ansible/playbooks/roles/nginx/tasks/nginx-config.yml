@@ -1,51 +1,26 @@
-- name: Allow cloudflare IPS only
-  script: cloudflare_ips.sh
+---
+- name: Install the HTTPS reverse-proxy configuration
+  ansible.builtin.template:
+    src: nginx.conf.j2
+    dest: /etc/nginx/conf.d/reverse-proxy.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload Nginx
 
-- name: Create a directory postscripts
+- name: Disable the packaged HTTP site
   ansible.builtin.file:
-    path: /post_scripts
-    state: directory
-    mode: '0755'
-
-- name: config 4 hourly cron
-  ansible.builtin.copy:
-    src: cloudflare_ips.sh
-    dest: /post_scripts
-    mode: u=rwx,g=rx,o=rx
-
-- name: Ensure a cf job that runs at 2 and 5 exists. Creates an entry like "0 5,2 * * ls -alh > /dev/null"
-  ansible.builtin.cron:
-    name: "update cloudflare IPS"
-    minute: "0"
-    hour: "*/4"
-    job: "/post_scripts/cloudflare_ips.sh"
-
-- name: Resolve Kubernetes worker upstream names from inventory
-  ansible.builtin.lineinfile:
-    path: /etc/hosts
-    regexp: '^\S+\s+{{ item }}\.lab$'
-    line: "{{ hostvars[item].ansible_host }} {{ item }}.lab"
-    state: present
-  loop: "{{ groups['kubernetescluster'] | default([]) }}"
-  when:
-    - item not in groups['master'] | default([])
-    - hostvars[item].ansible_host is defined
-
-- name: delete default file
-  ansible.builtin.file:
-    path: /etc/nginx/sites-available/default
+    path: /etc/nginx/sites-enabled/default
     state: absent
+  notify: Reload Nginx
 
-- name: Copy files
-  ansible.builtin.copy:
-    src: "{{ item.src }}"
-    dest: "{{ item.dest }}"
-    mode: '0644'
-  with_items:
-    - { src: "app.conf", dest: "/etc/nginx/conf.d/app.conf"}
-    - { src: "ollyvapes.conf", dest: "/etc/nginx/conf.d/ollyvapes.conf"}
+- name: Validate Nginx configuration
+  ansible.builtin.command: nginx -t
+  changed_when: false
+  when: not ansible_check_mode
 
-- name: Start service httpd, if not started
-  ansible.builtin.service:
+- name: Enable and start Nginx
+  ansible.builtin.systemd_service:
     name: nginx
-    state: restarted
+    enabled: true
+    state: started

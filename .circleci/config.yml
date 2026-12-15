@@ -30,6 +30,15 @@ jobs:
       - run:
           name: Verify Kubernetes cluster
           command: python3 ops/verify-kubernetes.py
+      - add_ssh_keys:
+          fingerprints: ["SHA256:n/C4PEoJgW/aSubAovWNzEELsqQYQ8ClyVtrq+arFK8"]
+      - run:
+          name: Configure nginx
+          environment:
+            ANSIBLE_HOST_KEY_CHECKING: "True"
+            ANSIBLE_INVENTORY_VAR: NGINX_INVENTORY
+            UNEAT_SSH_PUBLIC_KEY: ansible/playbooks/roles/pub-key/files/vagrant.pub
+          command: bash ops/ansible-ping.sh ansible/playbooks/site.yml
 
 workflows:
   kubernetes-build:

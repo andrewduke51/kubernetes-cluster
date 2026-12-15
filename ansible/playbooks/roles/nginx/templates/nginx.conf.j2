@@ -1,0 +1,23 @@
+upstream kubernetes_web {
+    least_conn;
+{% for host in nginx_upstream_hosts %}
+    server {{ host }}:{{ nginx_upstream_port | default(31653) }};
+{% endfor %}
+}
+
+server {
+    listen 443 ssl;
+    server_name {{ nginx_server_name }};
+
+    ssl_certificate /etc/nginx/tls/nginx.crt;
+    ssl_certificate_key /etc/nginx/tls/nginx.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    location / {
+        proxy_pass http://kubernetes_web;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
