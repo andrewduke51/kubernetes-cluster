@@ -6,4 +6,4 @@ The private infrastructure project records Proxmox with external backup storage,
 
 ## Target direction
 
-Preserve the existing kubeadm and containerd architecture with one control-plane node and two workers, using private DNS for the Kubernetes API endpoint. Reuse `ansible/playbooks/roles/` for cluster setup, `deployments/` for manifests, and `HELM/` for the existing chart. Validate the runtime and cluster networking on Ubuntu 24.04 before installing Argo CD. The UNEAT blog redesign follows cluster and GitOps verification.
+The cluster runs Kubernetes 1.36.3 on Ubuntu 24.04 with kubeadm, containerd, one control-plane node, and two workers. The API uses private DNS. Weave Net 2.8.1 and CoreDNS passed readiness checks on the rebuilt cluster. Ansible stages run from WSL during initial validation. CircleCI and Helm are the planned delivery path, with Argo CD deferred.

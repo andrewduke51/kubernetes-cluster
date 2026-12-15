@@ -1,0 +1,30 @@
+---
+- name: Check and deploy the existing Weave Net manifest
+  vars:
+    weave_manifest: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../../deployments/weavenet.yaml') }}"
+  block:
+    - name: Verify the Weave manifest uses the configured pod subnet
+      ansible.builtin.assert:
+        that: "('--ipalloc-range=' ~ kubernetes_pod_subnet) in weave_manifest"
+        fail_msg: The Weave allocation range must match the kubeadm pod subnet.
+
+    - name: Validate Weave resources against the live API
+      ansible.builtin.command:
+        argv: [kubectl, --kubeconfig=/etc/kubernetes/admin.conf, apply, --dry-run=server, -f, '-']
+        stdin: "{{ weave_manifest }}"
+      changed_when: false
+      check_mode: false
+
+    - name: Apply Weave Net
+      ansible.builtin.command:
+        argv: [kubectl, --kubeconfig=/etc/kubernetes/admin.conf, apply, -f, '-']
+        stdin: "{{ weave_manifest }}"
+      register: weave_apply
+      changed_when: weave_apply.stdout is search('(?m) (created|configured)$')
+      when: not ansible_check_mode
+
+    - name: Wait for the Weave Net DaemonSet
+      ansible.builtin.command:
+        argv: [kubectl, --kubeconfig=/etc/kubernetes/admin.conf, -n, kube-system, rollout, status, daemonset/weave-net, --timeout=180s]
+      changed_when: false
+      when: not ansible_check_mode

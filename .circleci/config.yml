@@ -1,4 +1,8 @@
 version: 2.1
+parameters:
+  reconcile_cluster:
+    type: boolean
+    default: false
 jobs:
   kubernetes-build:
     machine: true
@@ -15,9 +19,17 @@ jobs:
           name: Verify node connectivity with Ansible
           command: bash ops/ansible-ping.sh ansible/playbooks/test-connection.yml
       - run:
-          name: Run Ansible
-          command: |
-            bash ops/ansible-ping.sh ansible/playbooks/site.yml
+          name: Check Kubernetes prerequisites
+          command: bash ops/ansible-ping.sh ansible/playbooks/site.yml
+      - when:
+          condition: << pipeline.parameters.reconcile_cluster >>
+          steps:
+            - run:
+                name: Reconcile Kubernetes with Ansible
+                command: bash ops/ansible-ping.sh ansible/playbooks/site.yml --tags bootstrap,cni,join
+      - run:
+          name: Verify Kubernetes cluster
+          command: python3 ops/verify-kubernetes.py
 
 workflows:
   kubernetes-build:

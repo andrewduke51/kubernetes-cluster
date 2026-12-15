@@ -1,89 +1,61 @@
-- name: install-kubelet.yml
-  include_tasks: install-kubelet.yml
+---
+- name: Validate control-plane inventory and reboot status
+  ansible.builtin.assert:
+    that:
+      - groups.get('master', []) | length == 1
+      - kubernetes_api_endpoint | default('') is match('^[A-Za-z0-9][A-Za-z0-9.-]+$')
+      - not kubernetes_reboot.stat.exists
+    fail_msg: Bootstrap requires one master, an API DNS name in the private inventory, and a clear reboot flag.
 
-- name: Ensure kube-api.local resolves to current control-plane IP
-  ansible.builtin.lineinfile:
-    path: /etc/hosts
-    regexp: '^\S+\s+{{ kube_control_plane_endpoint | regex_escape }}$'
-    line: "{{ master_ip }} {{ kube_control_plane_endpoint }}"
-    state: present
+- name: Read the control-plane IPv4 settings
+  ansible.builtin.setup:
+    gather_subset: ['!all', '!min', network]
 
-# 1) Determine if cluster is already initialized (master only)
-- name: Check if control-plane already initialized
+- name: Resolve the private API endpoint
+  ansible.builtin.getent:
+    database: ahostsv4
+    key: "{{ kubernetes_api_endpoint }}"
+  no_log: true
+
+- name: Verify that the API DNS name resolves to the control plane
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.getent_ahostsv4.keys() | list == [ansible_facts.default_ipv4.address]
+    fail_msg: The API DNS name must resolve to the control plane before bootstrap.
+
+- name: Check for existing kubeadm control-plane state
   ansible.builtin.stat:
-    path: /etc/kubernetes/admin.conf
-  register: k8s_adminconf
-  when: inventory_hostname in groups['master']
-
-# 2) Init control-plane only if NOT initialized
-- name: master-configs.yml
-  include_tasks: master-configs.yml
-  when:
-    - inventory_hostname in groups['master']
-    - not k8s_adminconf.stat.exists
-
-- name: Ensure existing control-plane kubeconfigs use stable API endpoint
-  ansible.builtin.replace:
     path: "{{ item }}"
-    regexp: 'server:\s+https://[^:]+:6443'
-    replace: "server: {{ kube_api_server }}"
+    get_checksum: false
   loop:
-    - /etc/kubernetes/controller-manager.conf
-    - /etc/kubernetes/scheduler.conf
-  register: control_plane_kubeconfigs
-  when:
-    - inventory_hostname in groups['master']
-    - k8s_adminconf.stat.exists
+    - /etc/kubernetes/admin.conf
+    - /etc/kubernetes/manifests/kube-apiserver.yaml
+  register: kubeadm_control_plane_files
 
-- name: Restart scheduler and controller-manager when kubeconfigs change
-  ansible.builtin.shell: |
-    set -e
-    crictl ps --name kube-controller-manager -q | xargs -r crictl stop
-    crictl ps --name kube-scheduler -q | xargs -r crictl stop
-  args:
-    executable: /bin/bash
-  when:
-    - inventory_hostname in groups['master']
-    - control_plane_kubeconfigs is changed
+- name: Require a clean or complete control-plane configuration
+  ansible.builtin.assert:
+    that: (kubeadm_control_plane_files.results | selectattr('stat.exists') | list | length) in [0, 2]
+    fail_msg: A partial control-plane configuration needs investigation before retrying kubeadm init.
 
-# 3) Apply CNI only on fresh init
-- name: copy weave-net.yaml
-  ansible.builtin.copy:
-    src: weave-net.yaml
-    dest: /tmp/weave-net.yaml
-  when:
-    - inventory_hostname in groups['master']
-    - not k8s_adminconf.stat.exists
+- name: Validate the kubeadm v1beta4 configuration
+  ansible.builtin.command:
+    argv: [kubeadm, config, validate, --config, /dev/stdin]
+    stdin: "{{ lookup('ansible.builtin.template', 'kubeadm-init.yaml.j2') }}"
+  changed_when: false
+  check_mode: false
+  no_log: true
 
-- name: Pre-Requisite networking kubernetes weavenet
-  ansible.builtin.command: "kubectl apply -f /tmp/weave-net.yaml --kubeconfig={{ kubeadmin_config }}"
-  when:
-    - inventory_hostname in groups['master']
-    - not k8s_adminconf.stat.exists
+- name: Initialize the control plane with kubeadm
+  ansible.builtin.command:
+    argv: [kubeadm, init, --config, /dev/stdin, --skip-token-print]
+    stdin: "{{ lookup('ansible.builtin.template', 'kubeadm-init.yaml.j2') }}"
+    creates: /etc/kubernetes/admin.conf
+  when: not ansible_check_mode
+  no_log: true
 
-# 4) Fetch join script from master only on fresh init
-- name: Get join from master
-  ansible.builtin.fetch:
-    src: /tmp/run_kube_init.sh
-    dest: ../../local_files/run_kube_init.sh
-    flat: yes
-  when:
-    - inventory_hostname in groups['master']
-    - not k8s_adminconf.stat.exists
-
-# 5) Copy join script to workers only on fresh init
-- name: Add join file to nodes
-  ansible.builtin.copy:
-    src: ../../local_files/run_kube_init.sh
-    dest: /tmp/run_kube_init.sh
-    mode: "0755"
-  when:
-    - inventory_hostname not in groups['master']
-    - hostvars[groups['master'][0]].k8s_adminconf.stat.exists == false
-
-# 6) Join workers only on fresh init
-#- name: join-nodes.yml
-#  include_tasks: join-nodes.yml
-#  when:
-#    - inventory_hostname not in groups['master']
-#    - hostvars[groups['master'][0]].k8s_adminconf.stat.exists == false
+- name: Verify the Kubernetes API is ready
+  ansible.builtin.command:
+    argv: [kubectl, --kubeconfig=/etc/kubernetes/admin.conf, get, --raw=/readyz]
+  changed_when: false
+  when: not ansible_check_mode
+  no_log: true

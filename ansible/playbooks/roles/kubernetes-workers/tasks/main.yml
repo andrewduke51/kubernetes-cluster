@@ -1,0 +1,82 @@
+---
+- name: Verify worker inventory and reboot status
+  ansible.builtin.assert:
+    that:
+      - groups.get('master', []) | length == 1
+      - kubernetes_api_endpoint | default('') | length > 0
+      - not kubernetes_reboot.stat.exists
+    fail_msg: Worker enrollment requires a control-plane host, API DNS name, and a clear reboot flag.
+
+- name: Check for existing kubelet configuration
+  ansible.builtin.stat:
+    path: /etc/kubernetes/kubelet.conf
+    get_checksum: false
+  register: kubernetes_worker_config
+
+- name: Verify the API endpoint is reachable from the worker
+  ansible.builtin.wait_for:
+    host: "{{ kubernetes_api_endpoint }}"
+    port: 6443
+    timeout: 10
+  check_mode: false
+  no_log: true
+
+- name: Join an uninitialized worker
+  when:
+    - not ansible_check_mode
+    - not kubernetes_worker_config.stat.exists
+  vars:
+    kubeadm_join_args: "{{ kubeadm_worker_token.stdout.split() }}"
+  block:
+    - name: Create a short-lived worker token on the control plane
+      ansible.builtin.command:
+        argv: [kubeadm, token, create, --kubeconfig=/etc/kubernetes/admin.conf, --ttl, 15m, --print-join-command]
+      delegate_to: "{{ groups['master'][0] }}"
+      register: kubeadm_worker_token
+      no_log: true
+
+    - name: Validate the worker join arguments and CA pin
+      ansible.builtin.assert:
+        that:
+          - kubeadm_join_args | length == 7
+          - kubeadm_join_args[:2] == ['kubeadm', 'join']
+          - kubeadm_join_args[2] == (kubernetes_api_endpoint ~ ':6443')
+          - kubeadm_join_args[3] == '--token'
+          - kubeadm_join_args[4] is match('^[a-z0-9]{6}[.][a-z0-9]{16}$')
+          - kubeadm_join_args[5] == '--discovery-token-ca-cert-hash'
+          - kubeadm_join_args[6] is match('^sha256:[a-f0-9]{64}$')
+      no_log: true
+
+    - name: Join the worker to the control plane
+      ansible.builtin.command:
+        argv: "{{ kubeadm_join_args + ['--cri-socket', 'unix:///run/containerd/containerd.sock', '--node-name', inventory_hostname] }}"
+        creates: /etc/kubernetes/kubelet.conf
+      no_log: true
+  always:
+    - name: Revoke the temporary worker token
+      ansible.builtin.command:
+        argv:
+          - kubeadm
+          - token
+          - delete
+          - --kubeconfig=/etc/kubernetes/admin.conf
+          - "{{ kubeadm_join_args[4].split('.')[0] }}"
+      delegate_to: "{{ groups['master'][0] }}"
+      when:
+        - (kubeadm_worker_token.rc | default(1)) == 0
+        - kubeadm_join_args | length > 4
+        - kubeadm_join_args[3] == '--token'
+        - kubeadm_join_args[4] is match('^[a-z0-9]{6}[.][a-z0-9]{16}$')
+      no_log: true
+
+- name: Verify the worker node is Ready
+  ansible.builtin.command:
+    argv: [kubectl, --kubeconfig=/etc/kubernetes/admin.conf, wait, --for=condition=Ready, "node/{{ inventory_hostname }}", --timeout=120s]
+  delegate_to: "{{ groups['master'][0] }}"
+  register: kubernetes_worker_ready
+  retries: 2
+  delay: 5
+  until: kubernetes_worker_ready.rc == 0
+  changed_when: false
+  when: not ansible_check_mode
+  no_log: true

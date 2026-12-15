@@ -30,11 +30,12 @@ ssh_args=(
 )
 
 playbook="${1:-ansible/playbooks/test-connection.yml}"
+if (( $# > 0 )); then shift; fi
 printf 'Ansible playbook: %s\n' "${playbook##*/}"
 ping_status=0
 ansible-playbook -i "$ping_dir/inventory.yml" \
   --private-key "$ping_dir/identity" --ssh-common-args "${ssh_args[*]}" \
-  "$playbook" > "$ping_dir/ansible.log" 2>&1 || ping_status=$?
+  "$playbook" "$@" > "$ping_dir/ansible.log" 2>&1 || ping_status=$?
 
 # Publish only the anonymous recap. Raw SSH errors can contain private addresses.
 awk -v color="${ANSIBLE_FORCE_COLOR:-0}" '
