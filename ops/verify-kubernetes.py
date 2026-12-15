@@ -1,15 +1,39 @@
 import base64
 import json
 import os
+import re
 import subprocess
 import tempfile
 
 
 def kubectl_json(kubeconfig, *args):
-    command = ["kubectl", "--kubeconfig", kubeconfig, "--request-timeout=20s", *args, "-o", "json"]
-    result = subprocess.run(command, capture_output=True, text=True, timeout=25)
+    check = f"Cluster verification failed while checking {args[-1]}"
+    command = [
+        "kubectl", "--kubeconfig", kubeconfig, "--request-timeout=20s", *args, "-o", "json",
+    ]
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, timeout=25)
+    except FileNotFoundError:
+        raise SystemExit(f"{check}. kubectl is missing from PATH.") from None
+    except subprocess.TimeoutExpired:
+        raise SystemExit(f"{check}. kubectl exceeded its time limit.") from None
     if result.returncode:
-        raise SystemExit(f"Cluster verification failed while checking {args[-1]}.")
+        errors = (
+            (r"no such host|server misbehaving|lookup .* on", "API DNS resolution failed"),
+            (r"proxyconnect|proxy error", "proxy connection failed"),
+            (r"x509:|tls:", "API TLS verification failed"),
+            (r"unauthorized|must be logged in", "API authentication failed"),
+            (r"forbidden", "API authorization failed"),
+            (r"connection refused", "API connection refused"),
+            (r"no route to host|network is unreachable", "API network route unavailable"),
+            (r"timed out|deadline exceeded|timeout", "API request timed out"),
+            (r"error loading config|invalid configuration", "kubeconfig could not be loaded"),
+        )
+        reason = next(
+            (message for pattern, message in errors if re.search(pattern, result.stderr, re.I)),
+            "kubectl returned an unexpected error",
+        )
+        raise SystemExit(f"{check}. {reason}.")
     return json.loads(result.stdout)
 
 
@@ -36,10 +60,14 @@ def main():
             for node in nodes
         )
         if len(nodes) != 3 or ready != 3 or control_planes != 1:
-            raise SystemExit(f"Expected one control plane and two Ready workers. Ready nodes: {ready}/{len(nodes)}.")
+            raise SystemExit(
+                f"Expected one control plane and two Ready workers. Ready nodes: {ready}/{len(nodes)}."
+            )
         print(f"Nodes Ready: {ready}/{len(nodes)}")
 
-        weave = kubectl_json(config.name, "-n", "kube-system", "get", "daemonset", "weave-net")["status"]
+        weave = kubectl_json(
+            config.name, "-n", "kube-system", "get", "daemonset", "weave-net",
+        )["status"]
         if weave.get("numberReady") != ready or weave.get("desiredNumberScheduled") != ready:
             raise SystemExit("Weave Net is not ready on every node.")
         print(f"Weave Net Ready: {ready}/{ready}")
