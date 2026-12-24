@@ -7,6 +7,7 @@
 *.suo
 ansible/playbooks/local_site.yml
 *.user
+NUL
 *.userosscache
 *.sln.docstates
 .terraform/
