@@ -1,0 +1,66 @@
+---
+- name: Mount Nelson storage on worker 02
+  hosts: k8s-worker-02
+  gather_facts: false
+  vars:
+    nelson_disk: /dev/disk/by-id/scsi-SQEMU_QEMU_HARDDISK_nelson-data
+    nelson_mount: /mnt/data-nelson
+  roles:
+    - role: ping_role
+  tasks:
+    - name: Configure the dedicated Nelson disk
+      become: true
+      block:
+        - name: Read the Nelson disk identity
+          ansible.builtin.command:
+            argv: [lsblk, --bytes, --nodeps, --noheadings, --output, "SIZE,TYPE,SERIAL", "{{ nelson_disk }}"]
+          register: nelson_disk_info
+          changed_when: false
+          check_mode: false
+
+        - name: Confirm the dedicated 10 GiB disk before formatting
+          ansible.builtin.assert:
+            that: nelson_disk_info.stdout.split() == ['10737418240', 'disk', 'nelson-data']
+            fail_msg: The expected Nelson disk is missing or does not match its configured identity.
+
+        - name: Initialize ext4 on the Nelson disk
+          community.general.filesystem:
+            dev: "{{ nelson_disk }}"
+            fstype: ext4
+            opts: -L nelson-data -m 0
+
+        - name: Read the filesystem UUID
+          ansible.builtin.command:
+            argv: [blkid, -s, UUID, -o, value, "{{ nelson_disk }}"]
+          register: nelson_disk_uuid
+          changed_when: false
+
+        - name: Identify the active Nelson mount
+          ansible.builtin.command:
+            argv: [findmnt, --noheadings, --output, UUID, --mountpoint, "{{ nelson_mount }}"]
+          register: nelson_active_mount
+          changed_when: false
+          failed_when: nelson_active_mount.rc not in [0, 1]
+
+        - name: Preserve an existing mount if it uses another disk
+          ansible.builtin.assert:
+            that: nelson_active_mount.rc == 1 or nelson_active_mount.stdout == nelson_disk_uuid.stdout
+            fail_msg: Another filesystem is mounted at the Nelson path.
+          when: not ansible_check_mode
+
+        - name: Mount the Nelson filesystem by UUID
+          ansible.posix.mount:
+            path: "{{ nelson_mount }}"
+            src: "UUID={{ nelson_disk_uuid.stdout }}"
+            fstype: ext4
+            opts: defaults,nosuid,nodev,nofail
+            state: mounted
+
+        - name: Create the MongoDB data directory on the mounted disk
+          ansible.builtin.file:
+            path: "{{ nelson_mount }}/mongo"
+            state: directory
+            owner: "999"
+            group: "999"
+            mode: "0750"
+          when: not ansible_check_mode

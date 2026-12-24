@@ -30,6 +30,12 @@ jobs:
       - run:
           name: Verify Kubernetes cluster
           command: python3 ops/verify-kubernetes.py
+      - run:
+          name: Mount Nelson storage
+          command: bash ops/ansible-ping.sh ansible/playbooks/nelson-storage.yml
+      - run:
+          name: Deploy Project Nelson
+          command: bash ops/deploy-nelson.sh
       - add_ssh_keys:
           fingerprints: ["SHA256:n/C4PEoJgW/aSubAovWNzEELsqQYQ8ClyVtrq+arFK8"]
       - run:

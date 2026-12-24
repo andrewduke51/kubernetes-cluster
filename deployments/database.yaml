@@ -1,91 +1,124 @@
-## namespace ##
-kind: Namespace
 apiVersion: v1
+kind: Namespace
 metadata:
   name: mongo
-  labels:
-    name: mongo
 ---
-## pv ##
 apiVersion: v1
 kind: PersistentVolume
 metadata:
   name: mongo0-pv
-  labels:
-    type: local-mongo
 spec:
-  storageClassName: standard
   capacity:
-    storage: 5Gi
+    storage: 10Gi
   accessModes:
-    - ReadWriteOnce  # Updated to ReadWriteOnce
-  hostPath:
-    path: "/data/pods/mongo0"
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  local:
+    path: /mnt/data-nelson/mongo
+  claimRef:
+    namespace: mongo
+    name: mongo-pvc-mongo-statefulset-0
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values:
+                - k8s-worker-02
 ---
-## statefulset ##
-apiVersion: apps/v1
-kind: StatefulSet
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
 metadata:
-  name: mongo-statefulset
+  name: mongo-from-app
   namespace: mongo
-  labels:
-    app: mongo
 spec:
-  replicas: 1
-  selector:
+  podSelector:
     matchLabels:
       app: mongo
-  serviceName: mongo-service
-  template:
-    metadata:
-      labels:
-        app: mongo
-    spec:
-      containers:
-        - name: mongo
-          image: mongo:6.0.10
-          imagePullPolicy: IfNotPresent
-          resources:
-            requests:
-              memory: "800Mi"
-              cpu: "800m"
-          ports:
-            - containerPort: 27017
-              name: mongodb
-          volumeMounts:
-            - name: mongo-pvc
-              mountPath: /data/db
-      imagePullSecrets:
-        - name: registrycred
-  volumeClaimTemplates:
-    - metadata:
-        name: mongo-pvc
-      spec:
-        storageClassName: standard
-        accessModes:
-          - ReadWriteOnce
-        resources:
-          requests:
-            storage: 5Gi
-        selector:
-          matchLabels:
-            type: local-mongo
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: app
+          podSelector:
+            matchLabels:
+              app: app
+      ports:
+        - protocol: TCP
+          port: 27017
 ---
-## service ##
 apiVersion: v1
 kind: Service
 metadata:
   name: mongo-service
   namespace: mongo
-  labels:
-    app: mongo
 spec:
-  type: LoadBalancer
+  type: ClusterIP
   selector:
     app: mongo
   ports:
     - name: mongodb
-      protocol: TCP
       port: 27017
-      targetPort: 27017
-      nodePort: 31654
+      targetPort: mongodb
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mongo-statefulset
+  namespace: mongo
+spec:
+  replicas: 1
+  serviceName: mongo-service
+  selector:
+    matchLabels:
+      app: mongo
+  template:
+    metadata:
+      labels:
+        app: mongo
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 999
+        runAsGroup: 999
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: mongo
+          image: mongo:7.0@sha256:2e7d41a1f44c2298ee549ab9be485f1e09fc80864b39d55b2a738d7bd8651208
+          args: ["mongod", "--bind_ip_all", "--wiredTigerCacheSizeGB", "0.5"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 250m
+              memory: 768Mi
+            limits:
+              memory: 1536Mi
+          ports:
+            - name: mongodb
+              containerPort: 27017
+          readinessProbe:
+            tcpSocket:
+              port: mongodb
+          volumeMounts:
+            - name: mongo-pvc
+              mountPath: /data/db
+  volumeClaimTemplates:
+    - metadata:
+        name: mongo-pvc
+      spec:
+        volumeName: mongo0-pv
+        storageClassName: ""
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 10Gi
