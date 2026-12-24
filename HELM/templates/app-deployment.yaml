@@ -1,22 +1,38 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ .Values.name_space }}-deployment
-  namespace: {{ .Values.name_space }}
+  name: {{ .Release.Name }}-deployment
+  namespace: {{ .Release.Namespace }}
   labels:
-    app: {{ .Values.name_space }}
+    app: {{ .Release.Name }}
 spec:
   replicas: 2
   selector:
     matchLabels:
-      app: {{ .Values.name_space }}
+      app: {{ .Release.Name }}
   template:
     metadata:
       labels:
-        app: {{ .Values.name_space }}
+        app: {{ .Release.Name }}
     spec:
+      automountServiceAccountToken: false
       containers:
-        - name: {{ .Values.name_space }}
-          image: {{ .Values.image_name }}
+        - name: {{ .Release.Name }}
+          image: {{ .Values.image_name | quote }}
+          command: ["python", "-m", "gunicorn"]
+          args: ["--bind", "0.0.0.0:5000", "main:app"]
+          securityContext:
+            runAsUser: 1000
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
           ports:
-            - containerPort: 5000
+            - name: http
+              containerPort: 5000
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http

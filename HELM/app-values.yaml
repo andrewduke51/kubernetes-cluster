@@ -1,4 +1,3 @@
-image_name: andrewduke51/app:latest
-name_space: app
-service_type: LoadBalancer
+image_name: andrewduke51/app@sha256:45cf7a89473b2428ebe4c7e396fbaa0383de07f775b0999fac12d2f312a640a1
+service_type: NodePort
 node_port: 31653

@@ -1,6 +1,5 @@
 apiVersion: v2
 name: app
-description: Kubernetes(yamls) to Helm Chart
+description: UNEAT demo website
 type: application
-version: 0.1.0
-appVersion: 1.16.0
+version: 0.2.0
