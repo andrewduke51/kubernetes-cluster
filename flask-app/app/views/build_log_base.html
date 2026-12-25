@@ -1,0 +1,8 @@
+{% extends 'editorial.html' %}
+
+{% block brand %}<a class="wordmark" href="{{ url_for('build_log') }}">UNEAT<span aria-hidden="true">.</span> Storage</a>{% endblock %}
+
+{% block navigation %}
+<a href="{{ url_for('build_log') }}">Build log</a>
+<a href="https://aboutme.uneat.space/">About Andrew <span aria-hidden="true">↗</span></a>
+{% endblock %}

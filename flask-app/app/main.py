@@ -1,19 +1,18 @@
-from flask import Flask, render_template, jsonify, request
-from multiprocessing import Value
-from datetime import datetime
-import pymongo
 import os
-from flask import Flask
-from clicknext import clicknext_bp
+
+from flask import Flask, render_template, request
+
 from admin import admin_bp
 
-# Variables
 app = Flask(__name__, template_folder='views')
-counter = Value('i', 0)
-mongoconnection = pymongo.MongoClient("mongodb://mongo-service.mongo:27017/")
-visitorsdb = mongoconnection["ips"]
-ipcollection = visitorsdb["visitors"]
-attackcollection = visitorsdb["attacks"]
+
+BUILD_LOG_HOST = 'demo.uneat.space'
+ORIGIN_ENTRY = {
+    'title': 'Why I’m building UNEAT Storage',
+    'date': '2026-12-24',
+    'date_label': 'December 24, 2026',
+    'summary': 'A late move from Alexandria to Williamsburg showed me how hard it can be to rent storage after hours.',
+}
 
 @app.errorhandler(404)
 def not_found(e):
@@ -21,25 +20,54 @@ def not_found(e):
 
 @app.route('/', methods=["GET"])
 def index():
-    captured = {
-        "time_stamp": datetime.now().strftime("%m/%d/%y - %H:%M:%S"),
-        "ip_addresses": request.environ.get('HTTP_X_FORWARDED_FOR', request.remote_addr)
-    }
-    # ipcollection.insert_one(captured) << DO not use for now
+    if request.host.partition(':')[0].lower() == BUILD_LOG_HOST:
+        return build_log()
+
     return render_template('landing.html')
+
+@app.route('/build-log')
+def build_log():
+    return render_template('build_log.html', entry=ORIGIN_ENTRY)
+
+
+@app.route('/build-log/why-uneat-storage')
+def storage_origin():
+    return render_template('storage_origin.html', entry=ORIGIN_ENTRY)
+
 
 ## BLOG 1 ##
 @app.route('/blog1.html')
 def blog1():
-    return render_template('blog1.html')
+    return render_template(
+        'article.html',
+        article_template='blog1.html',
+        title='ZooKeeper on Kubernetes',
+        description='What went wrong when ZooKeeper moved from virtual machines to containers.',
+        part=1,
+        image={
+            'filename': 'kpluszk.jpeg',
+            'alt': 'Kubernetes and Apache ZooKeeper logos',
+            'width': 1254,
+            'height': 379,
+        },
+    )
 
 ## BLOG 2 ##
 @app.route('/blog2.html')
 def blog2():
-    return render_template('blog2.html')
-
-# Register the clicknext blueprint with the app
-app.register_blueprint(clicknext_bp)
+    return render_template(
+        'article.html',
+        article_template='blog2.html',
+        title='Set ZooKeeper’s myid declaratively',
+        description='Derive the ZooKeeper ID from the StatefulSet pod’s hostname at startup.',
+        part=2,
+        image={
+            'filename': 'im_vs_decl.jpeg',
+            'alt': 'Imperative and declarative approaches illustrated side by side',
+            'width': 1590,
+            'height': 872,
+        },
+    )
 
 # Register the admin blueprint with the app
 app.register_blueprint(admin_bp)

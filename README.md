@@ -18,7 +18,6 @@ flowchart TD
     PI[Raspberry Pi] --> DNS[Pi-hole DNS]
     PI --> CI[CircleCI runner]
     K8S --> APP[Demo website and Nelson]
-    K8S -. planned .-> BLOG[UNEAT motorcycle blog]
 ```
 
 See [architecture](docs/architecture.md) and [decisions](docs/decisions.md) for component roles and open choices.
@@ -32,8 +31,9 @@ See [architecture](docs/architecture.md) and [decisions](docs/decisions.md) for 
 5. Provision virtual machines with Terraform.
 6. Configure systems with Ansible.
 7. Deploy Kubernetes.
-8. Introduce Argo CD and GitOps.
-9. Redesign the UNEAT blog around Harley-Davidson and motorcycles.
+8. Preview the refreshed engineering site and the storage build log through the existing CircleCI and Helm workflow.
+9. Build BetweenUs as a separate application.
+10. Revisit Argo CD when the existing deployment workflow needs it.
 
 ## Repository guide
 

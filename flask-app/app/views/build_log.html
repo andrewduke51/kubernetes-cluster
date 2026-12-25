@@ -1,0 +1,22 @@
+{% extends 'build_log_base.html' %}
+{% block title %}UNEAT Storage | Build log{% endblock %}
+{% block description %}Follow the work on UNEAT Storage, a service for finding and reserving available storage units nearby.{% endblock %}
+
+{% block content %}
+<section class="hero" aria-labelledby="log-heading">
+    <div class="shell reading-width log-hero">
+        <h1 id="log-heading">The storage<br>build log.</h1>
+        <p>Follow how I’m building UNEAT Storage, starting with a move that made me wish I could find and reserve a unit after hours.</p>
+    </div>
+</section>
+
+<section class="shell reading-width log-entries" aria-labelledby="entries-heading">
+    <div class="section-heading"><h2 id="entries-heading">Project updates</h2></div>
+    <article class="article-card">
+        <p class="article-meta"><time datetime="{{ entry.date }}">{{ entry.date_label }}</time></p>
+        <h3><a href="{{ url_for('storage_origin') }}">{{ entry.title }}</a></h3>
+        <p>{{ entry.summary }}</p>
+        <a class="article-link" href="{{ url_for('storage_origin') }}">Read the story <span aria-hidden="true">↗</span></a>
+    </article>
+</section>
+{% endblock %}

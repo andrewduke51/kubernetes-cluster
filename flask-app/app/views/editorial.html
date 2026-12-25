@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="{% block description %}Andrew’s notes on Kubernetes, infrastructure automation, and lessons from the UNEAT home lab.{% endblock %}">
+    <title>{% block title %}UNEAT | Infrastructure and platform engineering{% endblock %}</title>
+    <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">
+</head>
+<body>
+    <a class="skip-link" href="#content">Skip to content</a>
+    <header class="site-header">
+        <div class="shell header-inner">
+            {% block brand %}<a class="wordmark" href="{{ url_for('index') }}">UNEAT<span aria-hidden="true">.</span></a>{% endblock %}
+            <nav aria-label="Main navigation">
+                {% block navigation %}
+                <a href="{{ url_for('index', _anchor='writing') }}">Writing</a>
+                <a href="{{ url_for('index', _anchor='about') }}">About</a>
+                <a href="https://github.com/andrewduke51/kubernetes-cluster">GitHub <span aria-hidden="true">↗</span></a>
+                {% endblock %}
+            </nav>
+        </div>
+    </header>
+    <main id="content">{% block content %}{% endblock %}</main>
+    <footer class="site-footer">
+        <div class="shell footer-inner">
+            {{ self.brand() }}
+            <p>Written by Andrew Duke</p>
+        </div>
+    </footer>
+</body>
+</html>

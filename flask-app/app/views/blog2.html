@@ -1,47 +1,42 @@
-<p style='margin:0in;font-size:16px;font-family:"Times New Roman",serif;'><strong>The Solution:</strong></p>
-<p style='margin:0in;font-size:16px;font-family:"Times New Roman",serif;'>&nbsp;</p>
-<p style='margin:0in;font-size:16px;font-family:"Times New Roman",serif;'>Here is the simplification that I implemented instead of using the aforementioned for loop:</p>
-<p style='margin:0in;font-size:16px;font-family:"Times New Roman",serif;'>&nbsp;</p>
-<p style='margin:0in;font-size:16px;font-family:"Times New Roman",serif;'>I knew that if I can get the file &ldquo;myid&rdquo; on the zookeepers to be more declarative it would solve my issues and it will also make the operation more readable. I noticed that the StatefulSet deployment gives the zookeepers a name following a pattern as shown here:</p>
-<p style='margin:0in;font-size:16px;font-family:"Times New Roman",serif;'>&nbsp;</p>
-<pre style='margin:0in;margin-bottom:.0001pt;font-size:13px;font-family:"Courier New";background:#F8F9FA;'><code style='font-family:"Courier New";'><span style="font-size:14px;font-family:Menlo;color:#222222;border:none windowtext 1.0pt;padding:0in;">zk-0</span></code></pre>
-<pre style='margin:0in;margin-bottom:.0001pt;font-size:13px;font-family:"Courier New";background:#F8F9FA;'><code style='font-family:"Courier New";'><span style="font-size:14px;font-family:Menlo;color:#222222;border:none windowtext 1.0pt;padding:0in;">zk-1</span></code></pre>
-<pre style='margin:0in;margin-bottom:.0001pt;font-size:13px;font-family:"Courier New";background:#F8F9FA;'><code style='font-family:"Courier New";'><span style="font-size:14px;font-family:Menlo;color:#222222;border:none windowtext 1.0pt;padding:0in;">zk-2</span></code></pre>
-<p style='margin:0in;font-size:16px;font-family:"Times New Roman",serif;'>&nbsp;</p>
-<p style='margin:0in;font-size:16px;font-family:"Times New Roman",serif;'>My intuition was I could get that HOSTNAME from the pod itself and add a 1 to it.</p>
-<p style='margin:0in;font-size:16px;font-family:"Times New Roman",serif;'>So, it should look like this for example: zk-0 + 1 = zk-1, then I will take the result integer and add that to <span style="color:#2F5496;">myid</span> file.</p>
-<p style='margin:0in;font-size:16px;font-family:"Times New Roman",serif;'>&nbsp;</p>
-<p style='margin:0in;font-size:16px;font-family:"Times New Roman",serif;'>But how do you get hostname from a container running in Kubernetes? Well, as it turned out, there was no need because I defaulted to use bash inside the pod itself, and I came up with this one-liner:</p>
-<p style='margin:0in;font-size:16px;font-family:"Times New Roman",serif;'>&nbsp;</p>
-<pre style='margin:0in;margin-bottom:.0001pt;font-size:13px;font-family:"Courier New";background:#2B2B2B;'><span style="font-size:16px;color:#C57633;">echo </span><span style="font-size:16px;color:#CC7832;">$</span><span style="font-size:16px;color:#A9B7C6;">((</span><span style="font-size:16px;color:#CC7832;">$</span><span style="font-size:16px;color:#A9B7C6;">{HOSTNAME##*-}+</span><span style="font-size:16px;color:#6897BB;">1</span><span style="font-size:16px;color:#A9B7C6;">)) </span><span style="font-size:16px;color:#CC7832;">&gt; </span><span style="font-size:16px;color:#A9B7C6;">/var/lib/zookeeper/data/</span><span style="font-size:16px;color:#C57633;">myid</span></pre>
-<p style='margin:0in;font-size:16px;font-family:"Times New Roman",serif;'>&nbsp;</p>
-<p style='margin:0in;font-size:16px;font-family:"Times New Roman",serif;'>Now, you can have a more declarative and consistent zookeeper election process since the deployment reattachment to pvc will now always reattach the corresponding id as shown in this table:</p>
-<p style='margin:0in;font-size:16px;font-family:"Times New Roman",serif;'>&nbsp;</p>
-<table style="border-collapse:collapse;border:none;">
+<h2>The solution</h2>
+<p>Here is the simplification that I implemented instead of using the aforementioned for loop:</p>
+<p>I knew that if I can get the file &ldquo;myid&rdquo; on the zookeepers to be more declarative it would solve my issues and it will also make the operation more readable. I noticed that the StatefulSet deployment gives the zookeepers a name following a pattern as shown here:</p>
+<pre><code>zk-0</code></pre>
+<pre><code>zk-1</code></pre>
+<pre><code>zk-2</code></pre>
+<p>My intuition was I could get that HOSTNAME from the pod itself and add a 1 to it.</p>
+<p>So, it should look like this for example: zk-0 + 1 = zk-1, then I will take the result integer and add that to <span style="color:#2F5496;">myid</span> file.</p>
+<p>But how do you get hostname from a container running in Kubernetes? Well, as it turned out, there was no need because I defaulted to use bash inside the pod itself, and I came up with this one-liner:</p>
+<pre><code>echo $((${HOSTNAME##*-}+1)) &gt; /var/lib/zookeeper/data/myid</code></pre>
+<p>Now, you can have a more declarative and consistent zookeeper election process since the deployment reattachment to pvc will now always reattach the corresponding id as shown in this table:</p>
+<table>
     <tbody>
     <tr>
-        <td style="width: 233.75pt;border: 1pt solid windowtext;padding: 0in 5.4pt;vertical-align: top;">
-            <p style='margin:0in;font-size:16px;font-family:"Times New Roman",serif;'>zk-0</p>
+        <td>
+            <p>zk-0</p>
         </td>
-        <td style="width: 233.75pt;border-top: 1pt solid windowtext;border-right: 1pt solid windowtext;border-bottom: 1pt solid windowtext;border-image: initial;border-left: none;padding: 0in 5.4pt;vertical-align: top;">
-            <p style='margin:0in;font-size:16px;font-family:"Times New Roman",serif;'>myid 1</p>
-        </td>
-    </tr>
-    <tr>
-        <td style="width: 233.75pt;border-right: 1pt solid windowtext;border-bottom: 1pt solid windowtext;border-left: 1pt solid windowtext;border-image: initial;border-top: none;padding: 0in 5.4pt;vertical-align: top;">
-            <p style='margin:0in;font-size:16px;font-family:"Times New Roman",serif;'>zk-1</p>
-        </td>
-        <td style="width: 233.75pt;border-top: none;border-left: none;border-bottom: 1pt solid windowtext;border-right: 1pt solid windowtext;padding: 0in 5.4pt;vertical-align: top;">
-            <p style='margin:0in;font-size:16px;font-family:"Times New Roman",serif;'>myid 2</p>
+        <td>
+            <p>myid 1</p>
         </td>
     </tr>
     <tr>
-        <td style="width: 233.75pt;border-right: 1pt solid windowtext;border-bottom: 1pt solid windowtext;border-left: 1pt solid windowtext;border-image: initial;border-top: none;padding: 0in 5.4pt;vertical-align: top;">
-            <p style='margin:0in;font-size:16px;font-family:"Times New Roman",serif;'>zk-2</p>
+        <td>
+            <p>zk-1</p>
         </td>
-        <td style="width: 233.75pt;border-top: none;border-left: none;border-bottom: 1pt solid windowtext;border-right: 1pt solid windowtext;padding: 0in 5.4pt;vertical-align: top;">
-            <p style='margin:0in;font-size:16px;font-family:"Times New Roman",serif;'>myid 3</p>
+        <td>
+            <p>myid 2</p>
+        </td>
+    </tr>
+    <tr>
+        <td>
+            <p>zk-2</p>
+        </td>
+        <td>
+            <p>myid 3</p>
         </td>
     </tr>
     </tbody>
 </table>
+<h2>Conclusion</h2>
+<p> In conclusion, I hope that this article, crafted with the assistance of ChatGPT, has provided you with valuable insights and resources. Whether you are a beginner or an experienced user, the information presented here aims to enhance your understanding of the advantages of a declarative approach in coding. By embracing this approach, you can unlock new possibilities and refine your skills in the topic. Be sure to revisit our website periodically for updates and additional content. Your support and visit are greatly appreciated, and we are committed to delivering an exceptional experience. Thank you for choosing our platform, and happy exploring! </p>
+<p> Note: The conclusion has been revised to provide a more refined and cohesive summary, while giving credit to ChatGPT for its contribution in crafting the conclusion. </p>

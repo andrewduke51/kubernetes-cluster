@@ -1,0 +1,23 @@
+{% extends 'build_log_base.html' %}
+{% block title %}{{ entry.title }} | UNEAT Storage{% endblock %}
+{% block description %}{{ entry.summary }}{% endblock %}
+
+{% block content %}
+<article>
+    <header class="article-header">
+        <div class="shell reading-width">
+            <a class="back-link" href="{{ url_for('build_log') }}">← All updates</a>
+            <p class="article-meta"><time datetime="{{ entry.date }}">{{ entry.date_label }}</time></p>
+            <h1>{{ entry.title }}</h1>
+        </div>
+    </header>
+    <div class="shell reading-width article-content story-content">
+        <p>In 2020, I was running late on a move from Alexandria to Williamsburg. By the time I started looking for a storage unit, it was already night. I couldn’t find a place that would let me rent a unit and move in that evening.</p>
+        <p>I paid to keep my furniture in Alexandria longer. On Monday at 9 a.m., I finally got to sign a stack of paperwork and get the move going again. What I needed was simple: a place to put my furniture when I was ready to move it.</p>
+        <p>I kept thinking about how easy it was to call an Uber or order dinner through DoorDash. Why was renting a storage unit so much harder? I wished there were one place to see what was vacant nearby, book a unit, and know when I could get in.</p>
+        <h2>What I want to build</h2>
+        <p>I want UNEAT to make it easy to find available storage nearby and see which units you can actually move into. You could choose “near me” to share your location, or enter a city or ZIP code if you’re looking near your destination.</p>
+        <p>Where a facility supports after-hours access, the goal is to let you reserve a unit, sign the agreement online, and get entry instructions without waiting for the office to open.</p>
+    </div>
+</article>
+{% endblock %}

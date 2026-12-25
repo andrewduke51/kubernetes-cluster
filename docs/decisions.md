@@ -8,3 +8,5 @@
 - **Rebuild direction.** Retain kubeadm, containerd, the single-control-plane topology with two workers, and the existing repository layout where compatible with Ubuntu 24.04.
 - **VM connectivity.** Run the shared Ansible `ping_role` role first in every play that configures VMs, including future VM playbooks. Run the connectivity check without privilege escalation.
 - **Fresh installation.** Give bootstrap a dedicated Ansible entry point so upgrade and etcd repair roles run only during explicit maintenance.
+- **Application sequence.** Refresh the existing UNEAT engineering site with Flask and Jinja and preserve its article URLs and demo routes. Use the existing CircleCI and Helm workflow. BetweenUs is the next separate application. Argo CD is deferred.
+- **Site addresses.** `aboutme.uneat.space` is planned for the engineering site, `demo.uneat.space` for the dated storage build log, and `storage.uneat.space` for the future marketplace. Flask selects the build-log home using the hostname forwarded by Nginx.

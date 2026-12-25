@@ -16,8 +16,9 @@
 5. Terraform VM provisioning.
 6. Ansible configuration.
 7. Kubernetes deployment.
-8. Argo CD and GitOps.
-9. UNEAT blog redesign focused on Harley-Davidson and motorcycles.
+8. Refresh the engineering site and preview it alongside the storage build log through CircleCI and Helm.
+9. Build BetweenUs as a separate application.
+10. Revisit Argo CD after the application work.
 
 ## Next steps and unresolved issues
 
@@ -39,6 +40,12 @@ Pipeline 652 identified a DNS resolution failure on the Pi runner. The project k
 ## Demo website
 
 Helm release `app` is deployed in namespace `app` with two Ready replicas. Revision 2 restored NodePort 31653. The original homepage, stylesheet and both blog pages returned HTTP 200 through the worker's NodePort. Nginx provides HTTPS. The Project Nelson deployment provides MongoDB for the application.
+
+The local site refresh gives the homepage and both ZooKeeper articles a shared Flask and Jinja layout. The original article URLs, static assets, and demo routes passed local checks. Headless Chrome verified the three editorial pages at phone, tablet, and desktop widths. The next release step is a preview through the existing CircleCI and Helm workflow.
+
+The storage build log has a dated first entry on the 2020 move that inspired UNEAT Storage. Local requests with `demo.uneat.space` show the build log, while `aboutme.uneat.space` shows the engineering site. Both hostnames and the existing article paths passed local HTTP checks. The new hostname and site changes are pending deployment.
+
+The legacy visitor counter route and its template were removed from the application. Project Nelson’s admin routes, MongoDB deployment, and persistent storage remain in service. BetweenUs is planned as a separate application at `betweenus.uneat.space`.
 
 ## Project Nelson
 

@@ -1,0 +1,27 @@
+{% extends 'editorial.html' %}
+{% block title %}{{ title }} | UNEAT{% endblock %}
+{% block description %}{{ description }}{% endblock %}
+
+{% block content %}
+<article>
+    <header class="article-header">
+        <div class="shell reading-width">
+            <a class="back-link" href="{{ url_for('index', _anchor='writing') }}">← All writing</a>
+            <p class="article-meta">Part {{ part }} of 2 <span aria-hidden="true">·</span> <time datetime="2022-12-04">Dec 4, 2022</time></p>
+            <h1>{{ title }}</h1>
+            <p class="article-description">{{ description }}</p>
+        </div>
+    </header>
+    <div class="shell reading-width article-content">
+        <img class="article-illustration" src="{{ url_for('static', filename=image.filename) }}" alt="{{ image.alt }}" width="{{ image.width }}" height="{{ image.height }}">
+        {% include article_template %}
+        <nav class="part-navigation" aria-label="Series navigation">
+            {% if part == 1 %}
+            <a href="{{ url_for('blog2') }}">Next: Set ZooKeeper’s <code>myid</code> declaratively →</a>
+            {% else %}
+            <a href="{{ url_for('blog1') }}">← Previous: ZooKeeper on Kubernetes</a>
+            {% endif %}
+        </nav>
+    </div>
+</article>
+{% endblock %}
