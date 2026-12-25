@@ -1,5 +1,5 @@
 # Preview package preparation with:
-# ansible-playbook -i ansible/inventory/kubernetes.yml ansible/playbooks/site.yml --tags prepare --check
+# ansible-playbook -i ansible/inventory/kubernetes.yml ansible/playbooks/site.yml --limit kubernetescluster --tags prepare --check
 # Add --tags prepare to install the runtime and pinned packages after review.
 ---
 - name: Configure infrastructure hosts

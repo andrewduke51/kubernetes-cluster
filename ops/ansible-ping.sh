@@ -7,18 +7,10 @@ umask 077
 ping_dir="$(mktemp -d)"
 
 cleanup() {
-  rm -f -- "$ping_dir/inventory.yml" "$ping_dir/identity" "$ping_dir/known_hosts" "$ping_dir/ansible.log"
+  rm -f -- "$ping_dir/identity" "$ping_dir/known_hosts" "$ping_dir/ansible.log"
   rmdir -- "$ping_dir"
 }
 trap cleanup EXIT
-
-inventory_path="$repo_dir/ansible/inventory/kubernetes.yml"
-if [[ -n "${ANSIBLE_INVENTORY_VAR:-}" ]]; then
-  inventory_var="$ANSIBLE_INVENTORY_VAR"
-  inventory="${!inventory_var:?Set the private Ansible inventory in CircleCI}"
-  inventory_path="$ping_dir/inventory.yml"
-  printf '%s' "$inventory" | base64 -d > "$inventory_path"
-fi
 
 ssh_args=(
   -o BatchMode=yes
@@ -48,7 +40,7 @@ playbook="${1:-ansible/playbooks/test-connection.yml}"
 if (( $# > 0 )); then shift; fi
 printf 'Ansible playbook: %s\n' "${playbook##*/}"
 ping_status=0
-ansible-playbook -i "$inventory_path" \
+ansible-playbook -i "$repo_dir/ansible/inventory/kubernetes.yml" \
   --private-key "$identity" --ssh-common-args "${ssh_args[*]}" \
   "$playbook" "$@" > "$ping_dir/ansible.log" 2>&1 || ping_status=$?
 

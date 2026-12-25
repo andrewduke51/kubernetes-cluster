@@ -1,4 +1,9 @@
 ---
+- name: Discover the proxy address for its TLS certificate
+  ansible.builtin.setup:
+    gather_subset: ['!all', '!min', default_ipv4]
+  when: nginx_server_ip is not defined
+
 - name: Create the Nginx TLS directory
   ansible.builtin.file:
     path: /etc/nginx/tls
@@ -22,7 +27,7 @@
       - -subj
       - "/CN={{ nginx_server_name }}"
       - -addext
-      - "subjectAltName=DNS:{{ nginx_server_name }},IP:{{ nginx_server_ip }}"
+      - "subjectAltName=DNS:{{ nginx_server_name }},IP:{{ nginx_server_ip if nginx_server_ip is defined else ansible_facts.default_ipv4.address }}"
       - -keyout
       - /etc/nginx/tls/nginx.key
       - -out

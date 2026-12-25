@@ -20,13 +20,13 @@ jobs:
           command: bash ops/ansible-ping.sh ansible/playbooks/test-connection.yml
       - run:
           name: Check Kubernetes prerequisites
-          command: bash ops/ansible-ping.sh ansible/playbooks/site.yml
+          command: bash ops/ansible-ping.sh ansible/playbooks/site.yml --limit kubernetescluster
       - when:
           condition: << pipeline.parameters.reconcile_cluster >>
           steps:
             - run:
                 name: Reconcile Kubernetes with Ansible
-                command: bash ops/ansible-ping.sh ansible/playbooks/site.yml --tags bootstrap,cni,join
+                command: bash ops/ansible-ping.sh ansible/playbooks/site.yml --limit kubernetescluster --tags bootstrap,cni,join
       - run:
           name: Verify Kubernetes cluster
           command: python3 ops/verify-kubernetes.py
@@ -42,9 +42,8 @@ jobs:
           name: Configure nginx
           environment:
             ANSIBLE_HOST_KEY_CHECKING: "True"
-            ANSIBLE_INVENTORY_VAR: NGINX_INVENTORY
             UNEAT_SSH_PUBLIC_KEY: ansible/playbooks/roles/pub-key/files/vagrant.pub
-          command: bash ops/ansible-ping.sh ansible/playbooks/site.yml
+          command: bash ops/ansible-ping.sh ansible/playbooks/site.yml --limit nginx
 
 workflows:
   kubernetes-build:
