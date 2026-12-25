@@ -18,8 +18,6 @@ if [[ -n "${ANSIBLE_INVENTORY_VAR:-}" ]]; then
   inventory="${!inventory_var:?Set the private Ansible inventory in CircleCI}"
   inventory_path="$ping_dir/inventory.yml"
   printf '%s' "$inventory" | base64 -d > "$inventory_path"
-else
-  : "${KUBERNETES_DNS_DOMAIN:?Set the private DNS suffix for the Kubernetes nodes}"
 fi
 
 ssh_args=(

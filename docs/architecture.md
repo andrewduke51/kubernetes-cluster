@@ -2,7 +2,7 @@
 
 ## Current infrastructure
 
-The private infrastructure project records Proxmox with external backup storage, three provisioned Ubuntu 24.04 VMs, and Pi-hole and a self-hosted CircleCI runner on a Raspberry Pi. That project owns Terraform, internal DNS, and the Ansible OS baseline. The Kubernetes handoff is complete. This repository tracks the Kubernetes Ansible host groups and DNS labels. The private DNS suffix comes from the execution environment.
+The private infrastructure project records Proxmox with external backup storage, three provisioned Ubuntu 24.04 VMs, and Pi-hole and a self-hosted CircleCI runner on a Raspberry Pi. That project owns Terraform, internal DNS, and the Ansible OS baseline. The Kubernetes handoff is complete. The tracked Kubernetes inventory uses fully qualified names under `home.arpa`, resolved through the workstation or runner's system DNS.
 
 ## Target direction
 

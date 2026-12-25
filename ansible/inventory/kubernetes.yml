@@ -2,7 +2,7 @@
 kubernetescluster:
   vars:
     ansible_user: vagrant
-    kubernetes_dns_domain: "{{ lookup('ansible.builtin.env', 'KUBERNETES_DNS_DOMAIN', default=undef()) }}"
+    kubernetes_dns_domain: uneat.home.arpa
     kubernetes_api_endpoint: "kubernetes-api.{{ kubernetes_dns_domain }}"
   children:
     master:
