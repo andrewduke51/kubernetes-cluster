@@ -1,0 +1,17 @@
+---
+kubernetescluster:
+  vars:
+    ansible_user: vagrant
+    kubernetes_dns_domain: "{{ lookup('ansible.builtin.env', 'KUBERNETES_DNS_DOMAIN', default=undef()) }}"
+    kubernetes_api_endpoint: "kubernetes-api.{{ kubernetes_dns_domain }}"
+  children:
+    master:
+      hosts:
+        k8s-master-01:
+          ansible_host: "k8s-master-01.{{ kubernetes_dns_domain }}"
+    workers:
+      hosts:
+        k8s-worker-01:
+          ansible_host: "k8s-worker-01.{{ kubernetes_dns_domain }}"
+        k8s-worker-02:
+          ansible_host: "k8s-worker-02.{{ kubernetes_dns_domain }}"

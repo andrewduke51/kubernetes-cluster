@@ -1,5 +1,5 @@
-# ansible-playbook -i local_files/kubernetes-ping.yml ansible/playbooks/site.yml --tags prepare --check
-# ansible-playbook -i local_files/kubernetes-ping.yml ansible/playbooks/site.yml --tags prepare
+# Set KUBERNETES_DNS_DOMAIN and preview package preparation with:
+# ansible-playbook -i ansible/inventory/kubernetes.yml ansible/playbooks/site.yml --tags prepare --check
 # Add --tags prepare to install the runtime and pinned packages after review.
 ---
 - name: Configure infrastructure hosts

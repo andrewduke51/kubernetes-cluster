@@ -8,6 +8,6 @@
 - Obtain user approval before destructive operations, network changes, reboots, and Git pushes. Explain the intended action and impact before requesting approval. Do not infer approval from elapsed time.
 - Treat existing ESXi-era code and automation as legacy until reviewed and verified for the new environment. Do not run deployment automation blindly.
 - Run the shared Ansible `ping_role` role first in every play that configures VMs, including future VM playbooks. Run the connectivity check without privilege escalation.
-- Use the Git-ignored `local_files/kubernetes-ping.yml` as the source of truth for Kubernetes Ansible inventory. After each edit, validate that file and refresh the CircleCI project variable `KUBERNETES_PING_INVENTORY` from its exact base64-encoded contents.
-- Validate new Kubernetes playbook stages from the workstation with the private inventory before handing them to the CircleCI runner.
+- Use `ansible/inventory/kubernetes.yml` for Kubernetes Ansible inventory. Supply the private DNS suffix through `KUBERNETES_DNS_DOMAIN` and keep credentials and private overrides outside Git.
+- Validate new Kubernetes playbook stages from the workstation and verify DNS on the Pi before handing them to the CircleCI runner.
 - Prefer small, reviewable changes and verify their results. Record failures and uncertainty instead of assuming success.
