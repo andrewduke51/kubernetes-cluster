@@ -34,5 +34,5 @@ printf '%s' "$KUBERNETES_KUBECONFIG_B64" | base64 -d > "$ram/config"
 unset KUBERNETES_KUBECONFIG_B64
 export KUBECONFIG="$ram/config"
 # Only tracked application files from the exact revision enter the build context.
-git archive "$CIRCLE_SHA1" flask-app/Dockerfile flask-app/app | tar -x -C "$work"
+git archive "$CIRCLE_SHA1" flask-app/Dockerfile flask-app/app | (umask 022; tar -x -C "$work")
 python3 .circleci/publish-flask.py "$work/flask-app"

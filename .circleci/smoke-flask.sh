@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 image=$1
-test "$(podman image inspect --format '{{.Os}}/{{.Architecture}} {{.Config.User}} {{.Config.WorkingDir}}' "$image")" = 'linux/amd64 1000:1000 /app'
+test "$(podman --cgroup-manager=cgroupfs image inspect --format '{{.Os}}/{{.Architecture}} {{.Config.User}} {{.Config.WorkingDir}}' "$image")" = 'linux/amd64 1000:1000 /app'
 # Run the baked-in command with the production security restrictions and no external network.
 cid=$(podman --cgroup-manager=cgroupfs run --cgroups=disabled -d --network none --cap-drop ALL --security-opt no-new-privileges "$image")
-trap 'podman rm -f "$cid" >/dev/null' EXIT
-podman exec -i "$cid" python - <<'PY'
+trap 'podman --cgroup-manager=cgroupfs rm -f "$cid" >/dev/null' EXIT
+podman --cgroup-manager=cgroupfs exec -i "$cid" python - <<'PY'
 import http.client
 import os
 import time
