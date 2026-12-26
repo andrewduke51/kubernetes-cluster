@@ -1,3 +1,4 @@
-image_name: andrewduke51/app@sha256:45cf7a89473b2428ebe4c7e396fbaa0383de07f775b0999fac12d2f312a640a1
+image_name: andrewduke51/app:latest
+image_digest: sha256:9566cc379af41f44631c9c7bfa6f218e0afe582d17cb02d27eea29bcb9ab4603
 service_type: NodePort
 node_port: 31653

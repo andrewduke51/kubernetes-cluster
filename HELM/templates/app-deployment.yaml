@@ -7,11 +7,18 @@ metadata:
     app: {{ .Release.Name }}
 spec:
   replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
   selector:
     matchLabels:
       app: {{ .Release.Name }}
   template:
     metadata:
+      annotations:
+        uneat.space/image-digest: {{ .Values.image_digest | quote }}
       labels:
         app: {{ .Release.Name }}
     spec:
@@ -19,6 +26,8 @@ spec:
       containers:
         - name: {{ .Release.Name }}
           image: {{ .Values.image_name | quote }}
+          imagePullPolicy: Always
+          workingDir: /app
           command: ["python", "-m", "gunicorn"]
           args: ["--bind", "0.0.0.0:5000", "main:app"]
           securityContext:
