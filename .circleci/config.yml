@@ -1,9 +1,23 @@
 version: 2.1
 parameters:
+  publish_flask:
+    type: boolean
+    default: false
   reconcile_cluster:
     type: boolean
     default: false
 jobs:
+  publish-flask:
+    machine: true
+    resource_class: dukesofhazards/runner
+    environment:
+      PIPELINE_NUMBER: "<< pipeline.number >>"
+    steps:
+      - checkout
+      - run:
+          name: Build, smoke-test and publish the native Flask image
+          command: bash .circleci/publish-flask.sh
+
   kubernetes-build:
     machine: true
     resource_class: dukesofhazards/runner
@@ -46,7 +60,16 @@ jobs:
           command: bash ops/ansible-ping.sh ansible/playbooks/site.yml --limit nginx
 
 workflows:
+  flask-image:
+    when: << pipeline.parameters.publish_flask >>
+    jobs:
+      - publish-flask:
+          context: deployment-an
+          filters:
+            branches:
+              only: main
   kubernetes-build:
+    unless: << pipeline.parameters.publish_flask >>
     jobs:
       - kubernetes-build:
           filters:

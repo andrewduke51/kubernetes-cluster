@@ -23,6 +23,11 @@ def index():
     if request.host.partition(':')[0].lower() == BUILD_LOG_HOST:
         return build_log()
 
+    return portfolio()
+
+
+@app.route('/portfolio')
+def portfolio():
     return render_template('landing.html')
 
 @app.route('/build-log')

@@ -1,24 +1,11 @@
-FROM tiangolo/uwsgi-nginx-flask:python3.10
-
-ARG USERNAME=default-user
-ARG USER_UID=1000
-ARG USER_GID=$USER_UID
-
-# Create the user
-RUN groupadd --gid $USER_GID $USERNAME \
-    && useradd --uid $USER_UID --gid $USER_GID -m $USERNAME \
-    && apt-get update \
-    && apt-get install -y sudo \
-    && echo $USERNAME ALL=\(root\) NOPASSWD:ALL > /etc/sudoers.d/$USERNAME \
-    && chmod 0440 /etc/sudoers.d/$USERNAME
-
-USER $USERNAME
-RUN export PATH="$HOME/.local/bin:$PATH"
-COPY app/requirements.txt /app/requirements.txt
-RUN pip install --user --no-cache-dir --upgrade -r /app/requirements.txt
-
-
-COPY ./app /app
+FROM docker.io/library/python:3.12-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+WORKDIR /app
+COPY app/requirements.txt ./
+RUN python -m pip install --no-cache-dir --only-binary=:all: -r requirements.txt && python -m pip check
+COPY app/*.py ./
+COPY app/views/ ./views/
+COPY app/static/ ./static/
+USER 1000:1000
 EXPOSE 5000
-ENTRYPOINT [ "python" ]
-CMD ["main.py"]
+CMD ["python", "-m", "gunicorn", "--bind", "0.0.0.0:5000", "main:app"]
