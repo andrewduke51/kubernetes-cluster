@@ -48,23 +48,3 @@ metadata:
 provisioner: kubernetes.io/no-provisioner
 volumeBindingMode: WaitForFirstConsumer
 reclaimPolicy: Retain
----
-apiVersion: v1
-kind: PersistentVolume
-metadata:
-  name: vault-raft
-spec:
-  capacity: {storage: 4Gi}
-  accessModes: [ReadWriteOnce]
-  storageClassName: vault-local
-  persistentVolumeReclaimPolicy: Retain
-  claimRef: {namespace: vault, name: data-vault-0}
-  local:
-    path: /var/lib/vault-raft
-  nodeAffinity:
-    required:
-      nodeSelectorTerms:
-        - matchExpressions:
-            - key: kubernetes.io/hostname
-              operator: In
-              values: ["WORKER_HOSTNAME"]

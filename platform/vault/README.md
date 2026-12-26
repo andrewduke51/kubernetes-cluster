@@ -1,13 +1,16 @@
 # BetweenUs Vault Community
 
-One Raft member with a retained local PV. There is no failover. The 4 GiB claim is a scheduling allocation on the worker filesystem, not a quota. Monitor disk space and maintain encrypted off-node Raft snapshots after initialization. Never initialize a replacement if existing data is missing.
+One Raft member with a retained local PV on worker 02. There is no failover. Monitor disk space and maintain encrypted off-node Raft snapshots. Never initialize a replacement if existing data is missing.
 
 ## Fresh installation
 
-Use an authorized Helm and kubectl workstation. Check the context, existing releases, volumes and namespace first. Choose a worker with persistent disk and set WORKER to its Kubernetes hostname label. On that worker only, create an unused directory with sudo install -d -m 0700 -o 100 -g 1000 /var/lib/vault-raft. From this directory run:
+Provision the dedicated 10 GiB disk with serial vault-raft through infrastructure CI. Verify the external datastore and the disk ID before running the play. From the repository root with authorized inventory access:
 
 ```bash
-sed "s/WORKER_HOSTNAME/${WORKER:?}/" base.yaml | kubectl apply -f -
+ansible-playbook -i ansible/inventory/kubernetes.yml ansible/playbooks/vault-storage.yml
+cd platform/vault
+kubectl apply -f base.yaml
+kubectl apply -f storage.yaml
 bash issue-tls.sh
 helm pull vault --repo https://helm.releases.hashicorp.com --version 0.35.0
 echo 'af113ee85a97e425dabd2c6a92f04cd46716a370c0dc4e66034d456647ada1de  vault-0.35.0.tgz' | sha256sum -c -
@@ -34,3 +37,12 @@ kubectl -n vault wait --for=condition=Ready pod/vault-0 --timeout=90s
 Configure audit logging, scoped operator and workload authentication and backups before use. Revoke the bootstrap token after verifying replacement admin access. Never give the app root credentials.
 
 Only Vault and pods labeled app.kubernetes.io/name=betweenus in the betweenus namespace are allowed API ingress. Clients must trust ca.crt from the vault-ca ConfigMap at https://vault.vault.svc.cluster.local:8200. Distribute only the public CA. The installation script destroys the ephemeral CA signing key. Rotate the one-year certificate before expiry with a new CA, overlapping client trust and a controlled server restart with unseal custodians available. Do not rerun the fresh install over an existing release.
+
+## Moving an initialized single member
+
+The ext4 filesystem mounts by UUID at /mnt/data/vault-raft. Only that filesystem contains the data child used as the local PV. Never create the child on the underlying root disk. If mounting fails the local volume must fail to mount too.
+
+1. Confirm the old PVC and PV retain data on scale and deletion. Record cluster identity privately. Verify the destination device, mount UUID, free space and empty data directory.
+2. Apply storage.yaml. Scale the vault StatefulSet to zero and wait for vault-0 to disappear. Keep the old claim bound. Copy the stopped data directory over SSH preserving numeric ownership, permissions and timestamps. Compare deterministic archive hashes before starting Vault.
+3. The claim template is immutable. Orphan-delete only the stopped controller and run helm upgrade vault with the pinned chart and values.yaml in namespace vault. Verify the new claim, worker, TLS and initialized sealed state before private unseal. Check cluster identity and Raft indexes after unseal.
+4. For immediate rollback before new writes, scale down and wait, orphan-delete the stopped controller again and run helm rollback vault 1 -n vault --wait=false. Confirm worker 01 and data-vault-0 before unsealing. Once writes resume, never roll back to stale data. First recover the latest consistent state. Keep both retained volumes protected.

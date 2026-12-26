@@ -21,16 +21,20 @@ server:
     requests: {cpu: 100m, memory: 256Mi}
     limits: {cpu: "1", memory: 768Mi}
   dataStorage:
-    storageClass: vault-local
-    size: 4Gi
+    enabled: false
   extraEnvironmentVars:
     VAULT_CACERT: /vault/tls/ca.crt
   volumes:
+    - name: raft-external
+      persistentVolumeClaim:
+        claimName: vault-raft-external
     - name: tls
       secret:
         secretName: vault-tls
         defaultMode: 0440
   volumeMounts:
+    - name: raft-external
+      mountPath: /vault/data
     - name: tls
       mountPath: /vault/tls
       readOnly: true

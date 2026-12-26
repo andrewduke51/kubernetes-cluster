@@ -1,0 +1,71 @@
+---
+- name: Mount the dedicated Vault disk on worker 02
+  hosts: k8s-worker-02
+  gather_facts: false
+  vars:
+    vault_disk: /dev/disk/by-id/scsi-SQEMU_QEMU_HARDDISK_vault-raft
+    vault_mount: /mnt/data/vault-raft
+  roles:
+    - role: ping_role
+  tasks:
+    - name: Verify and mount the Vault filesystem
+      become: true
+      block:
+        - name: Require the unique dedicated disk and an unused or matching mount
+          ansible.builtin.shell: |
+            set -eu
+            dev=$(readlink -e {{ vault_disk }})
+            test "$(lsblk -bdnr -o SIZE,TYPE,SERIAL "$dev")" = "10737418240 disk vault-raft"
+            test "$(lsblk -dnro SERIAL | grep -cx vault-raft)" = 1
+            test "$(lsblk -nr -o NAME "$dev" | wc -l)" = 1
+            test ! -L {{ vault_mount }}
+            if mountpoint -q {{ vault_mount }}; then
+              test "$(findmnt -nro SOURCE -M {{ vault_mount }})" = "$dev"
+              test "$(blkid -s LABEL -o value "$dev")" = vault-raft
+            else
+              test ! -e {{ vault_mount }} || test -z "$(ls -A {{ vault_mount }})"
+              test -z "$(lsblk -dnro MOUNTPOINT "$dev")"
+              if [ -n "$(wipefs -n --noheadings -o TYPE "$dev")" ]; then
+                test "$(blkid -s LABEL -o value "$dev")" = vault-raft
+                test "$(blkid -s TYPE -o value "$dev")" = ext4
+              fi
+            fi
+          changed_when: false
+          check_mode: false
+
+        - name: Initialize only the verified empty disk
+          community.general.filesystem:
+            dev: "{{ vault_disk }}"
+            fstype: ext4
+            force: false
+            opts: -L vault-raft
+
+        - name: Read Vault filesystem UUID
+          ansible.builtin.command:
+            argv: [blkid, -s, UUID, -o, value, "{{ vault_disk }}"]
+          register: vault_uuid
+          changed_when: false
+          when: not ansible_check_mode
+
+        - name: Persist the mount without blocking unrelated workloads on disk loss
+          ansible.posix.mount:
+            path: "{{ vault_mount }}"
+            src: "UUID={{ vault_uuid.stdout }}"
+            fstype: ext4
+            opts: defaults,nosuid,nodev,noexec,nofail
+            state: mounted
+          when: not ansible_check_mode
+
+        - name: Create the local PV child only on the mounted filesystem
+          ansible.builtin.shell: |
+            set -eu
+            cd {{ vault_mount }}
+            test "$(findmnt -nro UUID -T .)" = "{{ vault_uuid.stdout }}"
+            test ! -L data
+            if [ ! -d data ]; then
+              install -d -m 2770 -o 100 -g 1000 data
+              echo created
+            fi
+          register: vault_directory
+          changed_when: "'created' in vault_directory.stdout"
+          when: not ansible_check_mode

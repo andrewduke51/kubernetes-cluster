@@ -1,0 +1,33 @@
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: vault-raft-external
+spec:
+  capacity: {storage: 10Gi}
+  accessModes: [ReadWriteOnce]
+  storageClassName: vault-local
+  persistentVolumeReclaimPolicy: Retain
+  claimRef: {namespace: vault, name: vault-raft-external}
+  local:
+    path: /mnt/data/vault-raft/data
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: ["k8s-worker-02"]
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: vault-raft-external
+  namespace: vault
+spec:
+  storageClassName: vault-local
+  volumeName: vault-raft-external
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 10Gi
