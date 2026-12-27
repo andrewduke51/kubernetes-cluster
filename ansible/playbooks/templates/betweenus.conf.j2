@@ -1,0 +1,53 @@
+# Keep reverse-proxy.conf first so the existing default host is unchanged.
+geo $realip_remote_addr $betweenus_cf {
+    default 0;
+{% for network in cf_networks %}
+    {{ network }} 1;
+{% endfor %}
+}
+server {
+    listen 443 ssl;
+    server_name betweenus.uneat.space;
+    ssl_certificate /etc/nginx/tls/betweenus/origin.pem;
+    ssl_certificate_key /etc/nginx/tls/betweenus/origin.key;
+    access_log off;
+    error_log /dev/null;
+    real_ip_header CF-Connecting-IP;
+{% for network in cf_networks %}
+    set_real_ip_from {{ network }};
+{% endfor %}
+    if ($betweenus_cf = 0) { return 403; }
+    if ($remote_addr = $realip_remote_addr) { return 403; }
+    if ($http_host != betweenus.uneat.space) { return 400; }
+    if ($ssl_server_name != betweenus.uneat.space) { return 403; }
+    if ($http_x_forwarded_proto != https) { return 403; }
+    if ($args != "") { return 400; }
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header Cache-Control "no-store" always;
+{% if betweenus_active | default(false) | bool %}
+    location / {
+        client_max_body_size 6k;
+        client_body_timeout 10s;
+        proxy_pass_request_headers off;
+        proxy_set_header Host betweenus.uneat.space;
+        proxy_set_header Origin $http_origin;
+        proxy_set_header Content-Type $content_type;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_hide_header Cache-Control;
+        proxy_hide_header Strict-Transport-Security;
+        proxy_cache off;
+        proxy_buffering off;
+        proxy_request_buffering off;
+        proxy_next_upstream off;
+        proxy_ssl_verify on;
+        proxy_ssl_server_name on;
+        proxy_ssl_name betweenus.internal;
+        proxy_ssl_trusted_certificate /etc/nginx/tls/betweenus/server-ca.crt;
+        proxy_ssl_certificate /etc/nginx/tls/betweenus/client.crt;
+        proxy_ssl_certificate_key /etc/nginx/tls/betweenus/client.key;
+        proxy_pass https://{{ betweenus_worker }}:32443;
+    }
+{% else %}
+    return 503;
+{% endif %}
+}
