@@ -50,12 +50,27 @@ The ext4 filesystem mounts by UUID at /mnt/data/vault-raft. Only that filesystem
 ## Private UI
 
 Use https://vault.uneat.home.arpa:32444/ui/ from the designated workstation.
-The Pi DNS role points to worker 02. Keep the workstation DHCP reservation stable.
+The Pi DNS role points to worker 02 and defines the workstation record
+win-18suke6n4cj.uneat.home.arpa. Keep the workstation DHCP reservation stable.
 Both network policy and nginx check its source IP. This listener includes the
 Vault API required by the UI. Never publish it, forward it from the WAN, or
 trust client-supplied forwarding headers. Use scoped operator identities.
 
-On initial setup run bash issue-lan.sh once, then kubectl apply -f lan.yaml.
+On initial setup, reconcile the private Pi-hole DNS records first. Run
+`bash issue-lan.sh` once to issue the certificate. Then, from this directory,
+render the manifest (do not commit the output) and apply it:
+
+```bash
+set -o pipefail
+python3 render-lan.py | kubectl apply -f -
+```
+
+The renderer resolves the workstation hostname via local DNS and accepts exactly
+one RFC1918 IPv4 address, substituting it into both the Nginx allowlist and
+NetworkPolicy CIDR. It exits without output if DNS fails or is ambiguous. Only run
+from a trusted LAN resolver. If the reserved IP changes, reconcile DNS, render and
+apply again, then run `kubectl -n vault rollout restart deployment/vault-lan`
+to reload Nginx. CircleCI does not issue certificates or apply this manifest.
 Verify the public vault-lan-ca ConfigMap certificate fingerprint independently
 before importing to the workstation user trust store. The issuer key is discarded.
 Renew the leaf before 2027-12-27 15:51 UTC with a fresh issuer and replace trust.
@@ -63,5 +78,5 @@ The upstream uses the existing vault-ca. Verify a denied LAN client too.
 
 Upgrade the pinned chart with values.yaml. The single OnDelete server requires
 a planned pod restart and private unseal. Never initialize an existing cluster.
-Remove access with kubectl delete -f lan.yaml, retire the private DNS entry
+Remove access with `python3 render-lan.py | kubectl delete -f -`, before retiring the private DNS entry
 and client trust, then revert the UI flag during a maintenance window.
