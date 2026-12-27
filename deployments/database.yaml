@@ -15,7 +15,7 @@ spec:
   persistentVolumeReclaimPolicy: Retain
   storageClassName: ""
   local:
-    path: /mnt/data-nelson/mongo
+    path: /mnt/data/data-nelson/mongo
   claimRef:
     namespace: mongo
     name: mongo-pvc-mongo-statefulset-0
