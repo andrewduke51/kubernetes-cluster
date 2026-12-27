@@ -1,0 +1,47 @@
+---
+- name: Manage the dedicated BetweenUs virtual host
+  vars:
+    target: /etc/nginx/conf.d/zz-betweenus.conf
+    cf_networks: "{{ lookup('ansible.builtin.file', role_path ~ '/files/betweenus-cf.txt').splitlines() }}"
+  block:
+    - name: Check selected local endpoint before enabling traffic
+      ansible.builtin.assert:
+        that:
+          - cf_networks | length >= 20
+          - not (betweenus_active | default(false) | bool) or betweenus_worker | default('') in nginx_upstream_hosts
+    - name: Check existing virtual host
+      ansible.builtin.stat:
+        path: "{{ target }}"
+      register: prior
+    - name: Validate and reload only the dedicated host
+      block:
+        - name: Install the host with rollback copy
+          ansible.builtin.template:
+            src: betweenus.conf.j2
+            dest: "{{ target }}"
+            backup: true
+            mode: '0644'
+          register: installed
+        - name: Check complete Nginx configuration
+          ansible.builtin.command: nginx -t
+          changed_when: false
+        - name: Reload after successful validation
+          ansible.builtin.service:
+            name: nginx
+            state: reloaded
+          when: installed.changed
+      rescue:
+        - name: Restore previous host
+          ansible.builtin.copy:
+            remote_src: true
+            src: "{{ installed.backup_file }}"
+            dest: "{{ target }}"
+            mode: '0644'
+          when: installed.backup_file is defined
+        - name: Withdraw a newly installed host
+          ansible.builtin.file:
+            path: "{{ target }}"
+            state: absent
+          when: not prior.stat.exists and installed.changed
+        - ansible.builtin.fail:
+            msg: Configuration rejected. Check the existing running configuration.

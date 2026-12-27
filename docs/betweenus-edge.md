@@ -1,6 +1,6 @@
 # BetweenUs dedicated host
 
-This playbook is separate from the daily reconcile. No DNS or zone-wide changes. Do not enable until the dedicated origin certificate is verified, the client and server trust chains are installed, and the private transport is tested. The Cloudflare IP snapshot comes from https://www.cloudflare.com/ips-v4 and https://www.cloudflare.com/ips-v6. Verify the ranges before activation and refresh when they change.
+The dedicated entry-point playbook calls `roles/nginx/tasks/betweenus-edge.yml`, with the host template and Cloudflare IP list contained in the Nginx role. It is separate from the daily reconcile. No DNS or zone-wide changes. Do not enable until the dedicated origin certificate is verified, the client and server trust chains are installed, and the private transport is tested. The Cloudflare IP snapshot comes from https://www.cloudflare.com/ips-v4 and https://www.cloudflare.com/ips-v6. Verify the ranges before activation and refresh when they change.
 
 The inactive host returns 503 and can be used to validate a hostname-only Full (strict) configuration rule before activation. Keep the original reverse-proxy.conf first. Check the origin SAN, expiration, key match and CA chain. Protect keys with mode 0600 under /etc/nginx/tls/betweenus. Keep all certificates and keys outside Git.
 
