@@ -7,3 +7,9 @@ The inactive host returns 503 and can be used to validate a hostname-only Full (
 Use the BetweenUs chart transport option and staging/transport.yaml.in with only the proxy address. Confirm the worker hosting the ready pod and its private DNS name. Local traffic policy preserves the proxy source IP. Reselect the worker if the pod moves. The app accepts only the adjacent loopback proxy. Verify client rejection without mTLS, accepted requests with the dedicated client certificate, exact host, verified client IP, no-store, no payload logging, reveal and expiry.
 
 Run ansible/playbooks/betweenus-edge.yml with the tracked inventory, betweenus_worker set to the verified worker FQDN and betweenus_active=true only after the checks. Validate nginx -t before reload. Compare the existing sites before and after. To withdraw the app set betweenus_active=false. Keep the valid origin certificate in place for strict TLS. Restore the previous dedicated config from its backup if required. Never disable zone-wide TLS validation.
+
+## Live deployment (December 26, 2026)
+
+Cloudflare configuration rule **BetweenUs strict origin TLS** matches only `http.host eq "betweenus.uneat.space"` and sets SSL to Strict. Zone-wide SSL and DNS are unchanged. The selected Origin CA wildcard certificate covers `*.uneat.space` and `uneat.space`, expires 2041-12-23 02:34 UTC, and its private key is kept on Nginx. The internal mTLS client certificate expires 2028-12-26 02:45 UTC; renew both client and server leaf certificates before then.
+
+The dedicated vhost is active on nginx-proxy-01, using k8s-worker-01.uneat.home.arpa:32443, where the ready pod was observed at activation. If the pod moves, reselect the worker and rerun the playbook. The existing default virtual host is unchanged. Public HTTPS and the synthetic browser create, decrypt and replay tests passed; a 60-second synthetic secret also expired and returned HTTP 410 as expected.
