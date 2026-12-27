@@ -46,3 +46,22 @@ The ext4 filesystem mounts by UUID at /mnt/data/vault-raft. Only that filesystem
 2. Apply storage.yaml. Scale the vault StatefulSet to zero and wait for vault-0 to disappear. Keep the old claim bound. Copy the stopped data directory over SSH preserving numeric ownership, permissions and timestamps. Compare deterministic archive hashes before starting Vault.
 3. The claim template is immutable. Orphan-delete only the stopped controller and run helm upgrade vault with the pinned chart and values.yaml in namespace vault. Verify the new claim, worker, TLS and initialized sealed state before private unseal. Check cluster identity and Raft indexes after unseal.
 4. For immediate rollback before new writes, scale down and wait, orphan-delete the stopped controller again and run helm rollback vault 1 -n vault --wait=false. Confirm worker 01 and data-vault-0 before unsealing. Once writes resume, never roll back to stale data. First recover the latest consistent state. Keep both retained volumes protected.
+
+## Private UI
+
+Use https://vault.uneat.home.arpa:32444/ui/ from the designated workstation.
+The Pi DNS role points to worker 02. Keep the workstation DHCP reservation stable.
+Both network policy and nginx check its source IP. This listener includes the
+Vault API required by the UI. Never publish it, forward it from the WAN, or
+trust client-supplied forwarding headers. Use scoped operator identities.
+
+On initial setup run bash issue-lan.sh once, then kubectl apply -f lan.yaml.
+Verify the public vault-lan-ca ConfigMap certificate fingerprint independently
+before importing to the workstation user trust store. The issuer key is discarded.
+Renew the leaf before 2027-12-27 15:51 UTC with a fresh issuer and replace trust.
+The upstream uses the existing vault-ca. Verify a denied LAN client too.
+
+Upgrade the pinned chart with values.yaml. The single OnDelete server requires
+a planned pod restart and private unseal. Never initialize an existing cluster.
+Remove access with kubectl delete -f lan.yaml, retire the private DNS entry
+and client trust, then revert the UI flag during a maintenance window.
