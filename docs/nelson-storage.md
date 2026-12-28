@@ -7,3 +7,5 @@ The December 27, 2026 migration moved the mount, not the data: MongoDB was scale
 For future mount changes, stop MongoDB first, verify the disk identity and an independent cold backup, preserve the Retain policy, and recreate only the affected static binding if its immutable local path changes. Never format the data disk, force-delete protected resources, or permit MongoDB to start on the unmounted root directory. Verify the mounted UUID, PV/PVC Bound state, and MongoDB readiness before declaring the change complete.
 
 The dedicated storage playbook refuses to switch an active legacy mount and verifies the mounted UUID before creating the data directory.
+
+The namespace, retained PV, and network policy are managed by an administrator using `deployments/nelson-bootstrap.yaml`. Routine CI applies only the existing namespaced Service and StatefulSet in `deployments/database.yaml`.
