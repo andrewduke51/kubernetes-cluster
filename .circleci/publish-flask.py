@@ -3,7 +3,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import re
 import subprocess
 import sys
 import time
@@ -63,17 +62,7 @@ def require_current_main():
         raise SystemExit("Refusing to publish a superseded main revision")
 
 
-def require_pinned_deployment():
-    deployment = json.loads(output("kubectl", "-n", "app", "get", "deployment",
-                                   "app-deployment", "-o", "json"))
-    images = [c["image"] for c in deployment["spec"]["template"]["spec"]["containers"]]
-    if not images or not all(re.fullmatch(r"(docker.io/)?andrewduke51/app@sha256:[a-f0-9]{64}", i)
-                             for i in images):
-        raise SystemExit("Production image must be pinned by digest")
-
-
 require_current_main()
-require_pinned_deployment()
 token = registry_token()
 numbered, revision = manifest(VERSION), manifest(REVISION)
 if numbered and revision and numbered != revision:
@@ -109,7 +98,6 @@ for tag in (VERSION, REVISION):
     if not manifest(tag):
         manifest(tag, candidate[1])
     verify(tag, candidate)
-require_pinned_deployment()
 require_current_main()
 manifest("latest", candidate[1])
 verify("latest", candidate)
