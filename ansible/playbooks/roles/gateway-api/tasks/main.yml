@@ -1,0 +1,153 @@
+---
+- name: Require an explicit gateway role run
+  ansible.builtin.assert:
+    that:
+      - "'master' in group_names"
+    fail_msg: Gateway API installation must run on the control plane.
+
+- name: Explain check mode
+  ansible.builtin.debug:
+    msg: "Check mode: no downloads, CRD changes or Helm releases will be created."
+  when: ansible_check_mode
+
+- name: Install the private Gateway API foundation
+  when: not ansible_check_mode
+  environment:
+    KUBECONFIG: /etc/kubernetes/admin.conf
+  block:
+    - name: Verify control-plane admin access
+      ansible.builtin.command:
+        argv: [kubectl, auth, can-i, create, customresourcedefinitions.apiextensions.k8s.io]
+      register: gateway_admin_access
+      changed_when: false
+      failed_when: gateway_admin_access.rc != 0 or gateway_admin_access.stdout | trim != 'yes'
+
+    - name: Allocate a temporary artifact directory
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: uneat-gateway.
+      register: gateway_artifacts
+
+    - name: Download the pinned Kubernetes Gateway API standard CRDs
+      ansible.builtin.get_url:
+        url: https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.7.0/standard-install.yaml
+        dest: "{{ gateway_artifacts.path }}/gateway-api.yaml"
+        checksum: sha256:4e2602c4cbe1afbc394d86f4ac6522e1a5263b01133bba1e40a6d1a549e753a1
+        mode: '0600'
+
+    - name: Download the pinned Traefik Helm chart
+      ansible.builtin.get_url:
+        url: https://traefik.github.io/charts/traefik/traefik-43.4.0.tgz
+        dest: "{{ gateway_artifacts.path }}/traefik.tgz"
+        checksum: sha256:5a76c662e184b27149eb920fdefe45a1cc32f8bd564fbaa5b861f5112daa9233
+        mode: '0600'
+
+    - name: Download the pinned Helm binary archive
+      ansible.builtin.get_url:
+        url: https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz
+        dest: "{{ gateway_artifacts.path }}/helm.tgz"
+        checksum: sha256:6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656
+        mode: '0600'
+
+    - name: Extract the temporary Helm binary
+      ansible.builtin.unarchive:
+        src: "{{ gateway_artifacts.path }}/helm.tgz"
+        dest: "{{ gateway_artifacts.path }}"
+        remote_src: true
+
+    - name: Copy private gateway Helm values
+      ansible.builtin.copy:
+        src: values.yaml
+        dest: "{{ gateway_artifacts.path }}/values.yaml"
+        mode: '0600'
+
+    - name: Validate the Helm release before changing the cluster
+      ansible.builtin.command:
+        argv:
+          - "{{ gateway_artifacts.path }}/linux-amd64/helm"
+          - template
+          - uneat-gateway
+          - "{{ gateway_artifacts.path }}/traefik.tgz"
+          - --namespace
+          - gateway-system
+          - --kube-version
+          - "{{ kubernetes_version }}"
+          - --skip-crds
+          - --api-versions
+          - gateway.networking.k8s.io/v1/Gateway
+          - --api-versions
+          - gateway.networking.k8s.io/v1/GatewayClass
+          - --values
+          - "{{ gateway_artifacts.path }}/values.yaml"
+      changed_when: false
+
+    - name: Apply the standard Gateway API CRDs
+      ansible.builtin.command:
+        argv:
+          - kubectl
+          - apply
+          - --server-side
+          - --field-manager=uneat-gateway
+          - -f
+          - "{{ gateway_artifacts.path }}/gateway-api.yaml"
+      register: gateway_crds
+      changed_when: "'created' in gateway_crds.stdout or 'configured' in gateway_crds.stdout or 'serverside-applied' in gateway_crds.stdout"
+
+    - name: Wait for Gateway API resource types
+      ansible.builtin.command:
+        argv:
+          - kubectl
+          - wait
+          - --for=condition=Established
+          - --timeout=120s
+          - crd/gatewayclasses.gateway.networking.k8s.io
+          - crd/gateways.gateway.networking.k8s.io
+          - crd/httproutes.gateway.networking.k8s.io
+      changed_when: false
+
+    - name: Reconcile the ClusterIP-only Traefik release
+      ansible.builtin.command:
+        argv:
+          - "{{ gateway_artifacts.path }}/linux-amd64/helm"
+          - upgrade
+          - --install
+          - uneat-gateway
+          - "{{ gateway_artifacts.path }}/traefik.tgz"
+          - --namespace
+          - gateway-system
+          - --create-namespace
+          - --skip-crds
+          - --rollback-on-failure
+          - --timeout
+          - 180s
+          - --values
+          - "{{ gateway_artifacts.path }}/values.yaml"
+
+    - name: Verify controller readiness
+      ansible.builtin.command:
+        argv: [kubectl, -n, gateway-system, rollout, status, deployment/uneat-gateway, --timeout=180s]
+      changed_when: false
+
+    - name: Verify GatewayClass acceptance
+      ansible.builtin.command:
+        argv: [kubectl, wait, --for=condition=Accepted, --timeout=120s, gatewayclass/uneat-gateway]
+      changed_when: false
+
+    - name: Verify Gateway acceptance
+      ansible.builtin.command:
+        argv: [kubectl, -n, gateway-system, wait, --for=condition=Accepted, --timeout=120s, gateway/uneat-private]
+      changed_when: false
+
+    - name: Verify the gateway service remains internal
+      ansible.builtin.command:
+        argv: [kubectl, -n, gateway-system, get, service, uneat-gateway, -o, 'jsonpath={.spec.type}']
+      register: gateway_service
+      changed_when: false
+      failed_when: gateway_service.stdout | trim != 'ClusterIP'
+
+  always:
+    - name: Remove temporary gateway artifacts
+      ansible.builtin.file:
+        path: "{{ gateway_artifacts.path }}"
+        state: absent
+      when: gateway_artifacts is defined and gateway_artifacts.path is defined and gateway_artifacts.path.startswith('/tmp/uneat-gateway.')

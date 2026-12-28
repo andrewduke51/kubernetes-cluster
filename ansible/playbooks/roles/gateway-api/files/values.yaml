@@ -1,0 +1,58 @@
+fullnameOverride: uneat-gateway
+deployment:
+  replicas: 1
+api:
+  dashboard: false
+  insecure: false
+ingressClass:
+  enabled: false
+ingressRoute:
+  dashboard:
+    enabled: false
+  healthcheck:
+    enabled: false
+providers:
+  kubernetesCRD:
+    enabled: false
+  kubernetesIngress:
+    enabled: false
+  kubernetesIngressNGINX:
+    enabled: false
+  kubernetesGateway:
+    enabled: true
+    experimentalChannel: false
+    namespaces:
+      - gateway-system
+    gatewayClass: uneat-gateway
+    gateways:
+      - name: uneat-private
+        namespace: gateway-system
+    crossProviderNamespaces: [""]
+    statusAddress:
+      service:
+        enabled: false
+gatewayClass:
+  enabled: true
+  name: uneat-gateway
+gateway:
+  enabled: true
+  name: uneat-private
+  listeners:
+    web:
+      port: 8000
+      protocol: HTTP
+      namespacePolicy:
+        from: Same
+ports:
+  websecure:
+    enabled: false
+service:
+  spec:
+    type: ClusterIP
+resources:
+  requests:
+    cpu: 25m
+    memory: 64Mi
+  limits:
+    cpu: 300m
+    memory: 256Mi
