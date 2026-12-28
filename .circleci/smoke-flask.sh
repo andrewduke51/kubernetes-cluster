@@ -35,10 +35,21 @@ for host, path, status, marker in [
     ("uneat.space", "/static/css/landing.css", 200, b"{"),
     ("uneat.space", "/static/kpluszk.jpeg", 200, b"\xff\xd8"),
     ("uneat.space", "/missing-smoke-probe", 404, b"404"),
+    ("uneat.space", "/dashboard", 404, b"404"),
 ]:
     conn.request("GET", path, headers={"Host": host})
     response = conn.getresponse()
     body = response.read()
     print(host, path, response.status, len(body))
     assert response.status == status and marker in body
+# The dashboard is an isolated WSGI entrypoint, not a public route.
+from unittest.mock import patch
+from dashboard import app as private_app
+with patch("dashboard.nelson", return_value=None), patch("dashboard.betweenus", return_value=None):
+    private = private_app.test_client()
+    assert private.get("/healthz").status_code == 204
+    assert private.get("/admin").status_code == 404
+    response = private.get("/dashboard")
+    assert response.status_code == 200 and b"Operations dashboard" in response.data
+print("Private dashboard entrypoint verified")
 PY
