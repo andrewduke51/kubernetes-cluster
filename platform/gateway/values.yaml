@@ -31,8 +31,12 @@ providers:
     statusAddress:
       service:
         enabled: false
+rbac:
+  enabled: false
+serviceAccount:
+  name: uneat-gateway
 gatewayClass:
-  enabled: true
+  enabled: false
   name: uneat-gateway
 gateway:
   enabled: true

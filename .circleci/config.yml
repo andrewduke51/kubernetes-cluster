@@ -3,6 +3,9 @@ parameters:
   publish_flask:
     type: boolean
     default: false
+  deploy_gateway:
+    type: boolean
+    default: false
   reconcile_cluster:
     type: boolean
     default: false
@@ -44,6 +47,12 @@ jobs:
       - run:
           name: Verify Kubernetes cluster
           command: python3 ops/verify-kubernetes.py
+      - when:
+          condition: << pipeline.parameters.deploy_gateway >>
+          steps:
+            - run:
+                name: Deploy private Gateway API with Helm
+                command: bash ops/deploy-gateway.sh
       - run:
           name: Mount Nelson storage
           command: bash ops/ansible-ping.sh ansible/playbooks/nelson-storage.yml
