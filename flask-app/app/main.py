@@ -1,4 +1,5 @@
 import os
+import re
 
 from flask import Flask, render_template
 
@@ -19,12 +20,20 @@ def not_found(e):
 
 @app.route('/', methods=["GET"])
 def index():
-    return portfolio()
+    return render_template('landing.html')
+
+
+@app.route('/aboutme')
+def aboutme():
+    return render_template('aboutme.html')
 
 
 @app.route('/portfolio')
 def portfolio():
-    return render_template('landing.html')
+    release = os.environ.get('UNEAT_RELEASE', '')
+    if not re.fullmatch(r'1\.[0-9]+', release):
+        release = None
+    return render_template('portfolio.html', release=release)
 
 @app.route('/build-log')
 @app.route('/storage')
