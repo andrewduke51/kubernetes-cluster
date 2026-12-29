@@ -17,6 +17,9 @@ jobs:
       - run:
           name: Build, smoke-test and publish the native Flask image
           command: bash .circleci/publish-flask.sh
+      - run:
+          name: Roll out the published Flask image
+          command: bash ops/deploy-flask.sh --refresh
 
   kubernetes-build:
     machine: true
@@ -47,6 +50,9 @@ jobs:
       - run:
           name: Mount Nelson storage
           command: bash ops/ansible-ping.sh ansible/playbooks/nelson-storage.yml
+      - run:
+          name: Deploy Flask from Helm chart
+          command: bash ops/deploy-flask.sh
       - run:
           name: Deploy Project Nelson
           command: bash ops/deploy-nelson.sh
