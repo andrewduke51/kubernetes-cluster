@@ -50,12 +50,6 @@ jobs:
       - run:
           name: Mount Nelson storage
           command: bash ops/ansible-ping.sh ansible/playbooks/nelson-storage.yml
-      - run:
-          name: Deploy Flask from Helm chart
-          command: bash ops/deploy-flask.sh
-      - run:
-          name: Deploy Project Nelson
-          command: bash ops/deploy-nelson.sh
       - add_ssh_keys:
           fingerprints: ["SHA256:n/C4PEoJgW/aSubAovWNzEELsqQYQ8ClyVtrq+arFK8"]
       - run:
@@ -64,6 +58,12 @@ jobs:
             ANSIBLE_HOST_KEY_CHECKING: "True"
             UNEAT_SSH_PUBLIC_KEY: ansible/playbooks/roles/pub-key/files/vagrant.pub
           command: bash ops/ansible-ping.sh ansible/playbooks/site.yml --limit nginx
+      - run:
+          name: Deploy Flask from Helm chart
+          command: bash ops/deploy-flask.sh
+      - run:
+          name: Deploy Project Nelson
+          command: bash ops/deploy-nelson.sh
 
 workflows:
   flask-image:

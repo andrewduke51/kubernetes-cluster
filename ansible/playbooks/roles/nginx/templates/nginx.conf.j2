@@ -1,7 +1,9 @@
-upstream kubernetes_web {
+# Shared public Gateway for all website traffic.
+upstream public_gateway {
     least_conn;
 {% for host in nginx_upstream_hosts %}
-    server {{ host }}:{{ nginx_upstream_port | default(31653) }};
+    # Existing LAN hostname uses the same authenticated Gateway.
+server {{ host }}:{{ nginx_upstream_port | default(31653) }};
 {% endfor %}
 }
 
@@ -14,19 +16,21 @@ server {
     ssl_protocols TLSv1.2 TLSv1.3;
 
     location / {
-        proxy_pass http://kubernetes_web;
-        proxy_set_header Host $host;
+        proxy_pass https://public_gateway;
+        proxy_ssl_verify on;
+        proxy_ssl_server_name on;
+        proxy_ssl_name uneat.space;
+        proxy_ssl_trusted_certificate /etc/nginx/tls/public-gateway/ca.crt;
+        proxy_ssl_certificate /etc/nginx/tls/betweenus/client.crt;
+        proxy_ssl_certificate_key /etc/nginx/tls/betweenus/client.key;
+        proxy_set_header Host uneat.space;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 }
 
-# Shared public Gateway: keep the original private host available during migration.
-upstream public_gateway {
-    least_conn;
-{% for host in nginx_upstream_hosts %}
-    server {{ host }}:32446 max_fails=1 fail_timeout=10s;
+server {{ host }}:32446 max_fails=1 fail_timeout=10s;
 {% endfor %}
 }
 
