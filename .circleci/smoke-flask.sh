@@ -26,10 +26,12 @@ else:
 
 for host, path, status, marker in [
     ("uneat.space", "/", 200, b"Infrastructure,"),
-    ("demo.uneat.space", "/", 200, b"build log."),
-    ("demo.uneat.space", "/portfolio", 200, b"Infrastructure,"),
+    ("www.uneat.space", "/", 200, b"Infrastructure,"),
+    ("uneat.space", "/portfolio", 200, b"Infrastructure,"),
+    ("uneat.space", "/storage", 200, b"build log."),
     ("uneat.space", "/build-log", 200, b"build log."),
-    ("demo.uneat.space", "/build-log/why-uneat-storage", 200, b"UNEAT Storage"),
+    ("uneat.space", "/storage/why-uneat-storage", 200, b"UNEAT Storage"),
+    ("uneat.space", "/build-log/why-uneat-storage", 200, b"UNEAT Storage"),
     ("uneat.space", "/blog1.html", 200, b"ZooKeeper"),
     ("uneat.space", "/blog2.html", 200, b"<article"),
     ("uneat.space", "/static/css/landing.css", 200, b"{"),

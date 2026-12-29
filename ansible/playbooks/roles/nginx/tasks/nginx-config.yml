@@ -1,4 +1,30 @@
 ---
+- name: Verify public Gateway endpoints before switching the public site
+  ansible.builtin.command:
+    argv:
+      - curl
+      - --fail
+      - --silent
+      - --show-error
+      - --max-time
+      - '10'
+      - --cacert
+      - /etc/nginx/tls/public-gateway/ca.crt
+      - --cert
+      - /etc/nginx/tls/betweenus/client.crt
+      - --key
+      - /etc/nginx/tls/betweenus/client.key
+      - --connect-to
+      - "uneat.space:32446:{{ item }}:32446"
+      - --header
+      - 'Host: uneat.space'
+      - --output
+      - /dev/null
+      - https://uneat.space:32446/
+  loop: "{{ nginx_upstream_hosts }}"
+  changed_when: false
+  when: not ansible_check_mode
+
 - name: Install the HTTPS reverse-proxy configuration
   ansible.builtin.template:
     src: nginx.conf.j2
@@ -6,6 +32,7 @@
     owner: root
     group: root
     mode: "0644"
+    backup: true
   notify: Reload Nginx
 
 - name: Disable the packaged HTTP site
