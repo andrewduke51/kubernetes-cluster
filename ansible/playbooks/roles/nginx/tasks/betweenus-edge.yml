@@ -4,11 +4,42 @@
     target: /etc/nginx/conf.d/zz-betweenus.conf
     cf_networks: "{{ lookup('ansible.builtin.file', role_path ~ '/files/betweenus-cf.txt').splitlines() }}"
   block:
-    - name: Check selected local endpoint before enabling traffic
+    - name: Check shared Gateway endpoints before enabling traffic
       ansible.builtin.assert:
         that:
           - cf_networks | length >= 20
-          - not (betweenus_active | default(false) | bool) or betweenus_worker | default('') in nginx_upstream_hosts
+          - not (betweenus_active | default(true) | bool) or nginx_upstream_hosts | length >= 2
+    - name: Verify the authenticated Gateway from Nginx before switching traffic
+      ansible.builtin.command:
+        argv:
+          - curl
+          - --fail
+          - --silent
+          - --show-error
+          - --max-time
+          - '10'
+          - --cacert
+          - /etc/nginx/tls/public-gateway/ca.crt
+          - --cert
+          - /etc/nginx/tls/betweenus/client.crt
+          - --key
+          - /etc/nginx/tls/betweenus/client.key
+          - --connect-to
+          - "betweenus.uneat.space:32446:{{ item }}:32446"
+          - --header
+          - 'Host: betweenus.uneat.space'
+          - --header
+          - 'X-Real-IP: 192.0.2.10'
+          - --header
+          - 'X-Forwarded-For: 192.0.2.10'
+          - --header
+          - 'X-Forwarded-Proto: https'
+          - --output
+          - /dev/null
+          - https://betweenus.uneat.space:32446/
+      loop: "{{ nginx_upstream_hosts }}"
+      changed_when: false
+      when: betweenus_active | default(true) | bool
     - name: Check existing virtual host
       ansible.builtin.stat:
         path: "{{ target }}"
