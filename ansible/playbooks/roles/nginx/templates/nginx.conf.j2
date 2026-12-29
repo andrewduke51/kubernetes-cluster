@@ -2,11 +2,11 @@
 upstream public_gateway {
     least_conn;
 {% for host in nginx_upstream_hosts %}
-    # Existing LAN hostname uses the same authenticated Gateway.
-server {{ host }}:{{ nginx_upstream_port | default(31653) }};
+    server {{ host }}:32446 max_fails=1 fail_timeout=10s;
 {% endfor %}
 }
 
+# Existing LAN hostname uses the same authenticated Gateway.
 server {
     listen 443 ssl;
     server_name {{ nginx_server_name }};
@@ -28,10 +28,6 @@ server {
         proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
     }
-}
-
-server {{ host }}:32446 max_fails=1 fail_timeout=10s;
-{% endfor %}
 }
 
 server {
