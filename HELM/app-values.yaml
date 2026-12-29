@@ -1,3 +1,2 @@
 image_name: andrewduke51/app:latest
-service_type: NodePort
-node_port: 31653
+service_type: ClusterIP
