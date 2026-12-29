@@ -5,6 +5,14 @@ geo $realip_remote_addr $betweenus_cf {
     {{ network }} 1;
 {% endfor %}
 }
+{% if betweenus_active | default(true) | bool %}
+upstream betweenus_gateway {
+    least_conn;
+{% for host in nginx_upstream_hosts %}
+    server {{ host }}:32446 max_fails=1 fail_timeout=10s;
+{% endfor %}
+}
+{% endif %}
 server {
     listen 443 ssl;
     server_name betweenus.uneat.space;
@@ -24,7 +32,7 @@ server {
     if ($args != "") { return 400; }
     add_header Strict-Transport-Security "max-age=31536000" always;
     add_header Cache-Control "no-store" always;
-{% if betweenus_active | default(false) | bool %}
+{% if betweenus_active | default(true) | bool %}
     location / {
         client_max_body_size 6k;
         client_body_timeout 10s;
@@ -33,6 +41,8 @@ server {
         proxy_set_header Origin $http_origin;
         proxy_set_header Content-Type $content_type;
         proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
         proxy_hide_header Cache-Control;
         proxy_hide_header Strict-Transport-Security;
         proxy_cache off;
@@ -41,11 +51,11 @@ server {
         proxy_next_upstream off;
         proxy_ssl_verify on;
         proxy_ssl_server_name on;
-        proxy_ssl_name betweenus.internal;
-        proxy_ssl_trusted_certificate /etc/nginx/tls/betweenus/server-ca.crt;
+        proxy_ssl_name betweenus.uneat.space;
+        proxy_ssl_trusted_certificate /etc/nginx/tls/public-gateway/ca.crt;
         proxy_ssl_certificate /etc/nginx/tls/betweenus/client.crt;
         proxy_ssl_certificate_key /etc/nginx/tls/betweenus/client.key;
-        proxy_pass https://{{ betweenus_worker }}:32443;
+        proxy_pass https://betweenus_gateway;
     }
 {% else %}
     return 503;

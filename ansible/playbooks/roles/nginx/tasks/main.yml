@@ -7,3 +7,6 @@
 
 - name: Configure the reverse proxy
   ansible.builtin.include_tasks: nginx-config.yml
+
+- name: Reconcile the dedicated BetweenUs host through the shared Gateway
+  ansible.builtin.include_tasks: betweenus-edge.yml
