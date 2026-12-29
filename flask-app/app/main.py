@@ -1,12 +1,11 @@
 import os
 
-from flask import Flask, render_template, request
+from flask import Flask, render_template
 
 from admin import admin_bp
 
 app = Flask(__name__, template_folder='views')
 
-BUILD_LOG_HOST = 'demo.uneat.space'
 ORIGIN_ENTRY = {
     'title': 'Why I’m building UNEAT Storage',
     'date': '2026-12-24',
@@ -20,9 +19,6 @@ def not_found(e):
 
 @app.route('/', methods=["GET"])
 def index():
-    if request.host.partition(':')[0].lower() == BUILD_LOG_HOST:
-        return build_log()
-
     return portfolio()
 
 
@@ -31,11 +27,13 @@ def portfolio():
     return render_template('landing.html')
 
 @app.route('/build-log')
+@app.route('/storage')
 def build_log():
     return render_template('build_log.html', entry=ORIGIN_ENTRY)
 
 
 @app.route('/build-log/why-uneat-storage')
+@app.route('/storage/why-uneat-storage')
 def storage_origin():
     return render_template('storage_origin.html', entry=ORIGIN_ENTRY)
 

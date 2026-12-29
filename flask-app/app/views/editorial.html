@@ -15,9 +15,9 @@
             {% block brand %}<a class="wordmark" href="{{ url_for('portfolio') }}">UNEAT<span aria-hidden="true">.</span></a>{% endblock %}
             <nav aria-label="Main navigation">
                 {% block navigation %}
-                <a href="{{ url_for('portfolio', _anchor='writing') }}">Writing</a>
+                <a href="{{ url_for('portfolio') }}">Portfolio</a>
                 <a href="{{ url_for('portfolio', _anchor='about') }}">About</a>
-                <a href="https://demo.uneat.space/">Build log</a>
+                <a href="{{ url_for('build_log') }}">Storage</a>
                 <a href="https://github.com/andrewduke51/kubernetes-cluster">GitHub <span aria-hidden="true">↗</span></a>
                 {% endblock %}
             </nav>

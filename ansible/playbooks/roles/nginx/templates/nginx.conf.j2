@@ -21,3 +21,34 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 }
+
+# Shared public Gateway: keep the original private host available during migration.
+upstream public_gateway {
+    least_conn;
+{% for host in nginx_upstream_hosts %}
+    server {{ host }}:32446 max_fails=1 fail_timeout=10s;
+{% endfor %}
+}
+
+server {
+    listen 443 ssl;
+    server_name uneat.space www.uneat.space aboutme.uneat.space;
+
+    ssl_certificate /etc/nginx/tls/betweenus/origin.pem;
+    ssl_certificate_key /etc/nginx/tls/betweenus/origin.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    location / {
+        proxy_pass https://public_gateway;
+        proxy_ssl_verify on;
+        proxy_ssl_server_name on;
+        proxy_ssl_name $host;
+        proxy_ssl_trusted_certificate /etc/nginx/tls/public-gateway/ca.crt;
+        proxy_ssl_certificate /etc/nginx/tls/betweenus/client.crt;
+        proxy_ssl_certificate_key /etc/nginx/tls/betweenus/client.key;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
