@@ -74,6 +74,7 @@ if candidate:
 else:
     start = time.monotonic()
     subprocess.run([*PODMAN, "build", "--format", "docker", "--platform", "linux/amd64",
+                    "--build-arg", "UNEAT_RELEASE=" + VERSION,
                     "--label", "org.opencontainers.image.revision=" + SHA,
                     "--label", "org.opencontainers.image.version=" + VERSION,
                     "--iidfile", "flask.iid", sys.argv[1]], check=True)

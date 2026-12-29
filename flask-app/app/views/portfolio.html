@@ -1,0 +1,49 @@
+{% extends 'editorial.html' %}
+{% block title %}Engineering portfolio | UNEAT{% endblock %}
+{% block description %}Explore Andrew Duke’s infrastructure, Kubernetes and application engineering projects.{% endblock %}
+{% block content %}
+<section class="article-header">
+    <div class="shell reading-width">
+        <p class="article-meta">Andrew Duke · Engineering portfolio</p>
+        <h1>Built to learn.<br>Built to run.</h1>
+        <p class="article-description">Hands-on infrastructure and application projects, from code to a running service.</p>
+    </div>
+</section>
+<section class="shell reading-width log-entries">
+    <div class="section-heading"><h2>Projects</h2></div>
+    <div class="article-list">
+        <article class="article-card">
+            <p class="article-meta">Platform engineering · Kubernetes</p>
+            <h3>UNEAT infrastructure</h3>
+            <p>A self-hosted lab built with Terraform, Ansible, Kubernetes, Helm and CircleCI. This website is one of the workloads running on it.</p>
+            <section class="pipeline-preview" aria-labelledby="pipeline-title">
+                <div class="pipeline-heading">
+                    <h4 id="pipeline-title">Continuous integration</h4>
+                    <a href="https://app.circleci.com/pipelines/gh/andrewduke51/kubernetes-cluster"><img src="https://dl.circleci.com/status-badge/img/gh/andrewduke51/kubernetes-cluster/tree/main.svg?style=svg" alt="CircleCI main branch status" referrerpolicy="no-referrer" width="92" height="20"></a>
+                </div>
+                <ol class="pipeline-flow" aria-label="CI/CD process">
+                    <li>Commit</li><li>Build</li><li>Test</li><li>Publish</li><li>Deploy</li>
+                </ol>
+                {% if release %}<p class="article-meta">Running release <strong>{{ release }}</strong></p>{% endif %}
+                <p class="pipeline-note">Public build status and a simplified delivery flow. No internal logs or credentials are embedded.</p>
+            </section>
+            <a class="article-link" href="https://github.com/andrewduke51/kubernetes-cluster">View source <span aria-hidden="true">↗</span></a>
+            <a class="article-link" href="https://app.circleci.com/pipelines/gh/andrewduke51/kubernetes-cluster">View CircleCI <span aria-hidden="true">↗</span></a>
+        </article>
+        <article class="article-card">
+            <p class="article-meta">Go · Vault · Kubernetes</p>
+            <h3>BetweenUs</h3>
+            <p>Share a secret with a one-time link. The browser encrypts the message, and Vault response wrapping provides a single-use token.</p>
+            <a class="article-link" href="https://betweenus.uneat.space/">Try BetweenUs <span aria-hidden="true">↗</span></a>
+            <a class="article-link" href="https://github.com/andrewduke51/betweenus">View source <span aria-hidden="true">↗</span></a>
+        </article>
+        <article class="article-card">
+            <p class="article-meta">Product exploration · Work in progress</p>
+            <h3>UNEAT Storage</h3>
+            <p>An idea inspired by a late-night move: discover available storage, reserve it and get access when you need it.</p>
+            <a class="article-link" href="{{ url_for('build_log') }}">Follow the build log <span aria-hidden="true">↗</span></a>
+        </article>
+    </div>
+    <p class="portfolio-footer"><a href="{{ url_for('index', _anchor='writing') }}">Read the engineering field notes</a> · <a href="{{ url_for('aboutme') }}">About Andrew</a></p>
+</section>
+{% endblock %}

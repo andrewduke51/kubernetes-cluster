@@ -1,0 +1,22 @@
+{% extends 'editorial.html' %}
+{% block title %}About Andrew | UNEAT{% endblock %}
+{% block description %}Meet Andrew Duke, DevOps Engineer and creator of UNEAT.{% endblock %}
+{% block content %}
+<section class="article-header">
+    <div class="shell reading-width">
+        <p class="article-meta">About me</p>
+        <h1>Andrew Duke.</h1>
+        <p class="article-description">DevOps Engineer · Certified Kubernetes Administrator</p>
+    </div>
+</section>
+<section class="shell reading-width article-content about-page">
+    <img class="profile-photo" src="{{ url_for('static', filename='abountme.jpeg') }}" alt="Andrew Duke" width="460" height="460">
+    <div>
+        <p>I once wanted to be a chef. Today, I’m a hands-on DevOps Engineer with a decade of experience building and operating cloud infrastructure.</p>
+        <p>I work with AWS, Azure, Kubernetes, Terraform and CI/CD. I’m a Certified Kubernetes Administrator (CKA), and I hold a bachelor’s degree in IT Cybersecurity.</p>
+        <p>UNEAT is where I learn by building, from infrastructure automation to secure applications powered by HashiCorp Vault.</p>
+        <a class="article-link" href="{{ url_for('portfolio') }}">Explore my projects <span aria-hidden="true">↗</span></a>
+        <a class="article-link" href="https://www.linkedin.com/in/andrew-f-49043449/">Connect on LinkedIn <span aria-hidden="true">↗</span></a>
+    </div>
+</section>
+{% endblock %}

@@ -174,3 +174,20 @@ h1, h2, h3 { line-height: 1.12; letter-spacing: -.04em; }
 .log-entries { padding-block: clamp(2.5rem, 6vw, 4.5rem); }
 .story-content { line-height: 1.8; }
 .story-content > p:first-child { margin-top: 0; }
+
+.about-page { display: grid; grid-template-columns: minmax(6rem, 11rem) minmax(0, 1fr); gap: 1.6rem; align-items: start; }
+.profile-photo { border-radius: var(--radius); width: 100%; }
+.about-page p:first-child { margin-top: 0; }
+.about-page .article-link + .article-link, .article-card .article-link + .article-link { margin-left: 1rem; }
+.pipeline-preview { margin-top: 1.3rem; padding: 1.1rem; background: var(--paper); border: 1px solid var(--line); border-radius: .75rem; }
+.pipeline-heading { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; justify-content: space-between; }
+.pipeline-heading h4 { margin: 0; font-size: .96rem; }
+.pipeline-flow { list-style: none; margin: .9rem 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr)); gap: .45rem; }
+.pipeline-flow li { padding: .45rem .35rem; border-radius: .35rem; background: var(--ink); color: var(--white); text-align: center; font: .82rem/1.4 var(--mono); }
+.pipeline-note { font-size: .83rem; }
+.portfolio-footer { margin-top: 1.75rem; }
+@media (max-width: 32rem) {
+    .about-page { grid-template-columns: 1fr; }
+    .profile-photo { width: min(10rem, 100%); }
+    .about-page .article-link + .article-link, .article-card .article-link + .article-link { margin-left: 0; display: block; }
+}

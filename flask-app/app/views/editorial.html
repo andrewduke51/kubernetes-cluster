@@ -6,17 +6,17 @@
     <meta name="description" content="{% block description %}Andrew’s notes on Kubernetes, infrastructure automation, and lessons from the UNEAT home lab.{% endblock %}">
     <title>{% block title %}UNEAT | Infrastructure and platform engineering{% endblock %}</title>
     <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css', v=2) }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css', v=3) }}">
 </head>
 <body>
     <a class="skip-link" href="#content">Skip to content</a>
     <header class="site-header">
         <div class="shell header-inner">
-            {% block brand %}<a class="wordmark" href="{{ url_for('portfolio') }}">UNEAT<span aria-hidden="true">.</span></a>{% endblock %}
+            {% block brand %}<a class="wordmark" href="{{ url_for('index') }}">UNEAT<span aria-hidden="true">.</span></a>{% endblock %}
             <nav aria-label="Main navigation">
                 {% block navigation %}
                 <a href="{{ url_for('portfolio') }}">Portfolio</a>
-                <a href="{{ url_for('portfolio', _anchor='about') }}">About</a>
+                <a href="{{ url_for('aboutme') }}">About</a>
                 <a href="{{ url_for('build_log') }}">Storage</a>
                 <a href="https://github.com/andrewduke51/kubernetes-cluster">GitHub <span aria-hidden="true">↗</span></a>
                 {% endblock %}

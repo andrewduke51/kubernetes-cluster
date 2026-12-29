@@ -27,7 +27,8 @@ else:
 for host, path, status, marker in [
     ("uneat.space", "/", 200, b"Infrastructure,"),
     ("www.uneat.space", "/", 200, b"Infrastructure,"),
-    ("uneat.space", "/portfolio", 200, b"Infrastructure,"),
+    ("uneat.space", "/portfolio", 200, b"Engineering portfolio"),
+    ("uneat.space", "/aboutme", 200, b"Andrew Duke"),
     ("uneat.space", "/storage", 200, b"build log."),
     ("uneat.space", "/build-log", 200, b"build log."),
     ("uneat.space", "/storage/why-uneat-storage", 200, b"UNEAT Storage"),
