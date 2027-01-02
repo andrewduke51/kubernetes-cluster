@@ -6,7 +6,19 @@ parameters:
   reconcile_cluster:
     type: boolean
     default: false
+  backup_nelson:
+    type: boolean
+    default: false
 jobs:
+  backup-nelson:
+    machine: true
+    resource_class: dukesofhazards/runner
+    steps:
+      - checkout
+      - run:
+          name: Back up Nelson MongoDB to S3
+          command: bash ops/backup-nelson.sh
+
   publish-flask:
     machine: true
     resource_class: dukesofhazards/runner
@@ -75,7 +87,10 @@ workflows:
             branches:
               only: main
   kubernetes-build:
-    unless: << pipeline.parameters.publish_flask >>
+    unless:
+      or:
+        - << pipeline.parameters.publish_flask >>
+        - << pipeline.parameters.backup_nelson >>
     jobs:
       - kubernetes-build:
           filters:
@@ -90,3 +105,22 @@ workflows:
               only: main
     jobs:
       - kubernetes-build
+
+  nelson-backup:
+    when: << pipeline.parameters.backup_nelson >>
+    jobs:
+      - backup-nelson:
+          context: deployment-an
+          filters:
+            branches:
+              only: main
+  nelson-backup-daily:
+    triggers:
+      - schedule:
+          cron: "30 5 * * *"
+          filters:
+            branches:
+              only: main
+    jobs:
+      - backup-nelson:
+          context: deployment-an
