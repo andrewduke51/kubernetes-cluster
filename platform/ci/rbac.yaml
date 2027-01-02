@@ -100,15 +100,6 @@ rules:
     resources: ["services"]
     resourceNames: ["mongo-service"]
     verbs: ["get", "patch", "update"]
-  # Nelson backup: only the existing MongoDB pod.
-  - apiGroups: [""]
-    resources: ["pods"]
-    resourceNames: ["mongo-statefulset-0"]
-    verbs: ["get"]
-  - apiGroups: [""]
-    resources: ["pods/exec"]
-    resourceNames: ["mongo-statefulset-0"]
-    verbs: ["get", "create"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
